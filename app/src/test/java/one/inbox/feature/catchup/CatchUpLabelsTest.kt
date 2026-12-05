@@ -74,7 +74,7 @@ class CatchUpLabelsTest {
     @Test
     fun introNamesTheProvider() {
         assertEquals(
-            "Gemini reads your unread chats and sorts them into Needs your reply, Worth knowing and Low priority. " +
+            "Gemini reads your unread chats and sorts them into Needs reply, Worth knowing and Low priority. " +
                 "Nothing is sent until you tap Summarize.",
             introBody("Gemini"),
         )

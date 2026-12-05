@@ -134,7 +134,7 @@ class CatchUpScreenshotTest {
     @Test
     fun heroTitleIsAHeading() {
         compose.setContent { content(fullState()) }
-        compose.onNode(hasText("Catch-up ✨") and isHeading()).assertExists()
+        compose.onNode(hasText("Catch-up") and isHeading()).assertExists()
     }
 
     @Test
@@ -157,14 +157,32 @@ class CatchUpScreenshotTest {
         val latest = fullState().latest!!
         val state = fullState().copy(latest = latest.copy(catchUp = latest.catchUp.copy(worthKnowing = emptyList())))
         compose.setContent { content(state) }
-        compose.onNodeWithText("💬 Worth knowing").assertDoesNotExist()
-        compose.onNodeWithText("⚠ Needs your reply").assertExists()
+        compose.onNodeWithText("WORTH KNOWING").assertDoesNotExist()
+        compose.onNode(hasText("NEEDS REPLY") and isHeading()).assertExists()
     }
 
-    private fun capture(name: String, state: CatchUpUiState, fontScale: Float = 1f, before: () -> Unit = {}) {
+    @Test
+    fun noEmojiInTheChrome() {
+        compose.setContent { content(fullState().copy(newSince = 3)) }
+        listOf("✨", "⚠", "💬", "🔕").forEach {
+            compose.onNodeWithText(it, substring = true, useUnmergedTree = true).assertDoesNotExist()
+        }
+        compose.onNodeWithText("3 new since", substring = true).assertExists()
+    }
+
+    @Test
+    fun catchup_light() = capture("catchup_light", fullState(), dark = false)
+
+    private fun capture(
+        name: String,
+        state: CatchUpUiState,
+        fontScale: Float = 1f,
+        dark: Boolean = true,
+        before: () -> Unit = {},
+    ) {
         compose.setContent {
             val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) { content(state) }
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) { content(state, dark = dark) }
         }
         before()
         compose.waitForIdle()
@@ -179,7 +197,8 @@ class CatchUpScreenshotTest {
         onMarkAllRead: () -> Unit = {},
         onOpenConversation: (String) -> Unit = {},
         onOpenSettings: () -> Unit = {},
-    ) = one.inbox.ui.theme.OneInboxTheme(darkTheme = true) {
+        dark: Boolean = true,
+    ) = one.inbox.ui.theme.OneInboxTheme(darkTheme = dark) {
         CatchUpContent(
             state = state,
             icon = ::iconFor,
