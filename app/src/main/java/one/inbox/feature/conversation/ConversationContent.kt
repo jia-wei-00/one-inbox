@@ -30,7 +30,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -68,13 +68,15 @@ import one.inbox.ui.components.senderColorIndex
 import one.inbox.ui.theme.ExpressiveMotion
 import one.inbox.ui.theme.OneInboxTheme
 import one.inbox.ui.theme.senderColor
+import one.inbox.ui.theme.ownBubble
+import one.inbox.ui.components.OneInboxOutlinedButton
 import java.time.LocalDate
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-private val BubbleCorner = 20.dp
-private val TailCorner = 6.dp
+private val BubbleCorner = 12.dp
+private val TailCorner = 4.dp
 private val IncomingShape = RoundedCornerShape(BubbleCorner, BubbleCorner, BubbleCorner, TailCorner)
 private val OwnShape = RoundedCornerShape(BubbleCorner, BubbleCorner, TailCorner, BubbleCorner)
 private const val BUBBLE_MAX_WIDTH = 0.76f
@@ -178,45 +180,48 @@ private fun FollowNewestMessage(listState: LazyListState, newestFirst: List<Chat
 private fun ConversationTopBar(state: ConversationUiState, appIcon: ImageBitmap?, onBack: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(color = colors.surface, contentColor = colors.onSurface) {
-        Row(
-            Modifier.fillMaxWidth().statusBarsPadding().padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-            }
-            Spacer(Modifier.width(4.dp))
-            Avatar(
-                title = state.title,
-                appIcon = null,
-                size = 38.dp,
-            )
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    state.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+        Column {
+            Row(
+                Modifier.fillMaxWidth().statusBarsPadding().padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                }
+                Spacer(Modifier.width(4.dp))
+                Avatar(
+                    title = state.title,
+                    appIcon = null,
+                    size = 38.dp,
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    AppDot(appIcon)
-                    Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
                     Text(
-                        conversationSubtitle(state.appName, state.isGroup, state.peopleCount),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.onSurfaceVariant,
+                        state.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AppDot(appIcon)
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            conversationSubtitle(state.appName, state.isGroup, state.peopleCount),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
+            HorizontalDivider(color = colors.outlineVariant)
         }
     }
 }
 
-/** The 10dp app-colored dot: the app's icon, or a primary dot when there is none. */
+/** The 10dp app dot: the app's icon, or a neutral dot when there is none. */
 @Composable
 private fun AppDot(appIcon: ImageBitmap?) {
     val shape = RoundedCornerShape(3.dp)
@@ -228,24 +233,19 @@ private fun AppDot(appIcon: ImageBitmap?) {
             modifier = Modifier.size(10.dp).clip(shape),
         )
     } else {
-        Box(Modifier.size(10.dp).clip(shape).background(MaterialTheme.colorScheme.primary))
+        Box(Modifier.size(10.dp).clip(shape).background(MaterialTheme.colorScheme.onSurfaceVariant))
     }
 }
 
 @Composable
 private fun DayChipRow(label: String, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp), contentAlignment = Alignment.Center) {
-        Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        ) {
-            Text(
-                label,
-                Modifier.padding(horizontal = 12.dp, vertical = 4.dp).semantics { heading() },
-                style = MaterialTheme.typography.labelMedium,
-            )
-        }
+        Text(
+            label,
+            Modifier.semantics { heading() },
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -254,8 +254,8 @@ private fun BubbleRow(item: ChatBubble, modifier: Modifier = Modifier) {
     val m = item.message
     val colors = MaterialTheme.colorScheme
     val mine = m.isFromMe
-    val container = if (mine) colors.primaryContainer else colors.surfaceContainerHigh
-    val content = if (mine) colors.onPrimaryContainer else colors.onSurface
+    val container = if (mine) colors.ownBubble else colors.surfaceContainerHigh
+    val content = colors.onSurface
     val timeAlpha = remember(content, container) { readableAlpha(content, container) }
     val align = if (mine) Alignment.TopEnd else Alignment.TopStart
     Box(
@@ -335,21 +335,18 @@ private fun MessageText(text: String, time: String, textColor: Color, timeColor:
 private fun OpenAppBar(appName: String, onOpenApp: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(color = colors.surface) {
-        OutlinedButton(
+        OneInboxOutlinedButton(
             onClick = onOpenApp,
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 12.dp)
                 .heightIn(min = 48.dp),
-            shape = RoundedCornerShape(24.dp),
-            border = BorderStroke(1.5.dp, colors.onSurfaceVariant),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onSurface),
         ) {
             Text(
                 openAppLabel(appName),
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 fontSize = 15.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

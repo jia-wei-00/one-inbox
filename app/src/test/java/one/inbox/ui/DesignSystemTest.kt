@@ -15,6 +15,7 @@ import one.inbox.ui.theme.doneGreen
 import one.inbox.ui.theme.isDark
 import one.inbox.ui.theme.motionEnabled
 import one.inbox.ui.theme.onAccent
+import one.inbox.ui.theme.ownBubble
 import one.inbox.ui.theme.senderColor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -74,6 +75,7 @@ class DesignSystemTest {
         assertEquals(Color(0xFFE6E6E6), QuietDark.primary)
         assertEquals(Color(0xFF121314), QuietDark.onPrimary)
         assertEquals(Color(0xFF7AA7FF), QuietDark.accent)
+        assertEquals(Color(0xFF26344A), QuietDark.ownBubble)
     }
 
     @Test
@@ -88,6 +90,7 @@ class DesignSystemTest {
         assertEquals(Color(0xFF17181A), QuietLight.primary)
         assertEquals(Color(0xFFFFFFFF), QuietLight.onPrimary)
         assertEquals(Color(0xFF1F5FD1), QuietLight.accent)
+        assertEquals(Color(0xFFDCE6F7), QuietLight.ownBubble)
     }
 
     @Test
@@ -118,6 +121,7 @@ class DesignSystemTest {
             check("onPrimary on primary", scheme.onPrimary, scheme.primary)
             check("doneGreen on containerHigh", scheme.doneGreen, scheme.surfaceContainerHigh)
             check("error on surface", scheme.error, scheme.surface)
+            check("onSurface on ownBubble", scheme.onSurface, scheme.ownBubble)
             // Sender names sit on incoming bubbles (surfaceContainerHigh).
             repeat(SENDER_COLOR_COUNT) { i -> check("sender $i", scheme.senderColor(i), scheme.surfaceContainerHigh) }
         }

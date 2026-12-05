@@ -98,6 +98,9 @@ val ColorScheme.accent: Color get() = if (isDark) Color(0xFF7AA7FF) else Color(0
 /** Text and icons on [accent]. */
 val ColorScheme.onAccent: Color get() = if (isDark) Color(0xFF0B1A33) else Color(0xFFFFFFFF)
 
+/** Your own chat bubbles: a muted blue-grey, so they read as yours without a loud hue. */
+val ColorScheme.ownBubble: Color get() = if (isDark) Color(0xFF26344A) else Color(0xFFDCE6F7)
+
 /** "Done" green, muted to sit in the neutral palette. */
 val ColorScheme.doneGreen: Color get() = if (isDark) Color(0xFF7CC48A) else Color(0xFF1E6B2E)
 

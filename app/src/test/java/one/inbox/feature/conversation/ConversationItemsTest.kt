@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.luminance
 import one.inbox.data.db.MessageEntity
 import one.inbox.ui.theme.QuietDark
 import one.inbox.ui.theme.QuietLight
+import one.inbox.ui.theme.ownBubble
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -113,7 +114,7 @@ class ConversationItemsTest {
         for (scheme in listOf(QuietDark, QuietLight)) {
             val pairs = listOf(
                 scheme.onSurface to scheme.surfaceContainerHigh,
-                scheme.onPrimaryContainer to scheme.primaryContainer,
+                scheme.onSurface to scheme.ownBubble,
             )
             for ((content, container) in pairs) {
                 val alpha = readableAlpha(content, container)
