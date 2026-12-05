@@ -21,7 +21,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -31,13 +30,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import one.inbox.ui.theme.accent
 
-// Mockup proportions at the 48dp reference size.
+// Proportions at the 48dp reference size.
 private val ReferenceSize = 48.dp
-private val TileCorner = 16.dp
-private val OutlineWidth = 2.5.dp
-private val OutlineGap = 2.dp
-private val BarWidth = 4.dp
+private val TileCorner = 8.dp
+private val BackdropOutset = 4.dp
+private val BarWidth = 3.dp
 private val BarHeight = 26.dp
 private val BarInset = 10.dp
 private val BadgeRing = 2.dp
@@ -47,8 +46,8 @@ private val BadgeRing = 2.dp
  * `surfaceContainerHighest`.
  *
  * The layout bounds are the tile itself (at least 48dp for touch; exactly [size] when [onClick] is
- * null, for a tile that only illustrates a row which is itself the target). The selection outline (2dp
- * outside the tile), the selection bar (10dp left of the tile) and the unread badge (top-right)
+ * null, for a tile that only illustrates a row which is itself the target). The selection backdrop (4dp
+ * outside the tile), the accent selection bar (10dp left of the tile) and the unread badge (top-right)
  * are drawn outside those bounds, so the parent needs ~10dp of free space on the left and ~6dp
  * above/below — the 68dp-wide rail with a 48dp tile centered gives exactly that.
  */
@@ -76,18 +75,16 @@ fun AppTile(
             .size(size)
             .drawBehind {
                 if (!selected) return@drawBehind
-                val stroke = OutlineWidth.toPx()
-                val outset = OutlineGap.toPx() + stroke / 2
+                val outset = BackdropOutset.toPx()
                 drawRoundRect(
-                    color = colors.primary,
+                    color = colors.surfaceContainerHighest,
                     topLeft = Offset(-outset, -outset),
                     size = Size(this.size.width + outset * 2, this.size.height + outset * 2),
                     cornerRadius = CornerRadius(corner.toPx() + outset),
-                    style = Stroke(width = stroke),
                 )
                 val barHeight = BarHeight.toPx()
                 drawRoundRect(
-                    color = colors.primary,
+                    color = colors.accent,
                     topLeft = Offset(-BarInset.toPx(), (this.size.height - barHeight) / 2),
                     size = Size(BarWidth.toPx(), barHeight),
                     cornerRadius = CornerRadius(BarWidth.toPx()),
@@ -122,7 +119,7 @@ fun AppTile(
                     glyph ?: initialsOf(label),
                     color = colors.onSurface,
                     fontSize = letterSize,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                 )
             }
@@ -136,7 +133,7 @@ fun AppTile(
                     .background(colors.background, CircleShape)
                     .padding(BadgeRing),
             ) {
-                CountPill(unread)
+                CountPill(unread, emphasized = false)
             }
         }
     }

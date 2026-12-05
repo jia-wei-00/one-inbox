@@ -7,122 +7,120 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 
 /**
- * Palette A, "Violet night". The dark scheme uses the spec's token table verbatim; the roles the
- * table doesn't name are filled from the same violet / blue / coral seeds.
+ * "Quiet utility": neutral greys with ink as `primary`, so stock controls (switches, checkboxes,
+ * fields, buttons) carry no hue. Color means something: [accent] for unread, [doneGreen] for done,
+ * `error` for problems.
  */
-val VioletNightDark: ColorScheme = darkColorScheme(
-    primary = Color(0xFFCDB8FF),
-    onPrimary = Color(0xFF331A6B),
-    primaryContainer = Color(0xFF4B2F92),
-    onPrimaryContainer = Color(0xFFEBDDFF),
-    inversePrimary = Color(0xFF6447B5),
-    secondary = Color(0xFFA8D3FF),
-    onSecondary = Color(0xFF003352),
-    secondaryContainer = Color(0xFF1F4A6B),
-    onSecondaryContainer = Color(0xFFD1E6FF),
-    tertiary = Color(0xFFFFB4A0),
-    onTertiary = Color(0xFF561F0F),
-    tertiaryContainer = Color(0xFF6D2A1A),
-    onTertiaryContainer = Color(0xFFFFDBD1),
-    background = Color(0xFF141218),
-    onBackground = Color(0xFFE8E0F0),
-    surface = Color(0xFF1D1B22),
-    onSurface = Color(0xFFE8E0F0),
-    surfaceVariant = Color(0xFF2F2B38),
-    onSurfaceVariant = Color(0xFFB3AAC2),
-    surfaceTint = Color(0xFFCDB8FF),
-    inverseSurface = Color(0xFFE8E0F0),
-    inverseOnSurface = Color(0xFF322F37),
-    error = Color(0xFFFFB4AB),
-    onError = Color(0xFF690005),
-    errorContainer = Color(0xFF93000A),
-    onErrorContainer = Color(0xFFFFDAD6),
-    outline = Color(0xFF948F99),
-    outlineVariant = Color(0xFF49454F),
+val QuietDark: ColorScheme = darkColorScheme(
+    primary = Color(0xFFE6E6E6),
+    onPrimary = Color(0xFF121314),
+    primaryContainer = Color(0xFF2B2C30),
+    onPrimaryContainer = Color(0xFFE6E6E6),
+    inversePrimary = Color(0xFF17181A),
+    secondary = Color(0xFFB8BABF),
+    onSecondary = Color(0xFF121314),
+    secondaryContainer = Color(0xFF2B2C30),
+    onSecondaryContainer = Color(0xFFE6E6E6),
+    tertiary = Color(0xFFB8BABF),
+    onTertiary = Color(0xFF121314),
+    tertiaryContainer = Color(0xFF2B2C30),
+    onTertiaryContainer = Color(0xFFE6E6E6),
+    background = Color(0xFF121314),
+    onBackground = Color(0xFFE6E6E6),
+    surface = Color(0xFF121314),
+    onSurface = Color(0xFFE6E6E6),
+    surfaceVariant = Color(0xFF2B2C30),
+    onSurfaceVariant = Color(0xFF9A9CA1),
+    surfaceTint = Color.Transparent,
+    inverseSurface = Color(0xFFE6E6E6),
+    inverseOnSurface = Color(0xFF1A1B1D),
+    error = Color(0xFFF2827A),
+    onError = Color(0xFF3B0A07),
+    errorContainer = Color(0xFF3A1714),
+    onErrorContainer = Color(0xFFF6C9C4),
+    outline = Color(0xFF5C5E63),
+    outlineVariant = Color(0xFF2A2B2E),
     scrim = Color(0xFF000000),
-    surfaceBright = Color(0xFF3B3842),
-    surfaceDim = Color(0xFF141218),
-    surfaceContainerLowest = Color(0xFF0F0D13),
-    surfaceContainerLow = Color(0xFF1D1B22),
-    surfaceContainer = Color(0xFF211F27),
-    surfaceContainerHigh = Color(0xFF26232D),
-    surfaceContainerHighest = Color(0xFF2F2B38),
+    surfaceBright = Color(0xFF2B2C30),
+    surfaceDim = Color(0xFF121314),
+    surfaceContainerLowest = Color(0xFF0C0D0E),
+    surfaceContainerLow = Color(0xFF161718),
+    surfaceContainer = Color(0xFF1A1B1D),
+    surfaceContainerHigh = Color(0xFF222326),
+    surfaceContainerHighest = Color(0xFF2B2C30),
 )
 
-/** Light counterpart derived from the same seeds (violet primary, blue secondary, coral tertiary). */
-val VioletNightLight: ColorScheme = lightColorScheme(
-    primary = Color(0xFF6447B5),
+val QuietLight: ColorScheme = lightColorScheme(
+    primary = Color(0xFF17181A),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFEBDDFF),
-    onPrimaryContainer = Color(0xFF21005E),
-    inversePrimary = Color(0xFFCDB8FF),
-    secondary = Color(0xFF2F628C),
+    primaryContainer = Color(0xFFE8E8EA),
+    onPrimaryContainer = Color(0xFF17181A),
+    inversePrimary = Color(0xFFE6E6E6),
+    secondary = Color(0xFF3A3C40),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFD1E6FF),
-    onSecondaryContainer = Color(0xFF001D33),
-    tertiary = Color(0xFF8F4C38),
+    secondaryContainer = Color(0xFFE8E8EA),
+    onSecondaryContainer = Color(0xFF17181A),
+    tertiary = Color(0xFF3A3C40),
     onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFFFDBD1),
-    onTertiaryContainer = Color(0xFF3A0B01),
-    background = Color(0xFFFEF7FF),
-    onBackground = Color(0xFF1D1B22),
-    surface = Color(0xFFFEF7FF),
-    onSurface = Color(0xFF1D1B22),
-    surfaceVariant = Color(0xFFE7E0EC),
-    onSurfaceVariant = Color(0xFF49454F),
-    surfaceTint = Color(0xFF6447B5),
-    inverseSurface = Color(0xFF322F37),
-    inverseOnSurface = Color(0xFFF5EFF7),
-    error = Color(0xFFBA1A1A),
+    tertiaryContainer = Color(0xFFE8E8EA),
+    onTertiaryContainer = Color(0xFF17181A),
+    background = Color(0xFFFFFFFF),
+    onBackground = Color(0xFF17181A),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF17181A),
+    surfaceVariant = Color(0xFFE8E8EA),
+    onSurfaceVariant = Color(0xFF5E6066),
+    surfaceTint = Color.Transparent,
+    inverseSurface = Color(0xFF17181A),
+    inverseOnSurface = Color(0xFFF2F2F3),
+    error = Color(0xFFC62828),
     onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFFFDAD6),
-    onErrorContainer = Color(0xFF93000A),
-    outline = Color(0xFF7A757F),
-    outlineVariant = Color(0xFFCAC4D0),
+    errorContainer = Color(0xFFFDECEA),
+    onErrorContainer = Color(0xFF7A1410),
+    outline = Color(0xFF8A8C92),
+    outlineVariant = Color(0xFFE3E3E5),
     scrim = Color(0xFF000000),
-    surfaceBright = Color(0xFFFEF7FF),
-    surfaceDim = Color(0xFFDED8E1),
+    surfaceBright = Color(0xFFFFFFFF),
+    surfaceDim = Color(0xFFE8E8EA),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF8F1FA),
-    surfaceContainer = Color(0xFFF2ECF4),
-    surfaceContainerHigh = Color(0xFFECE6EE),
-    surfaceContainerHighest = Color(0xFFE6E0E9),
+    surfaceContainerLow = Color(0xFFF8F8F9),
+    surfaceContainer = Color(0xFFF5F5F6),
+    surfaceContainerHigh = Color(0xFFF2F2F3),
+    surfaceContainerHighest = Color(0xFFE8E8EA),
 )
 
-/** Avatar (container, content) pairs, in spec order. Chosen with [one.inbox.ui.components.avatarPairIndex]. */
-val AvatarPairs: List<Pair<Color, Color>> = listOf(
-    Color(0xFFFFD9E2) to Color(0xFF6E2240),
-    Color(0xFFD3F5D6) to Color(0xFF1D5A2A),
-    Color(0xFFD6E3FF) to Color(0xFF1B3D7A),
-    Color(0xFFFFE0B8) to Color(0xFF6B3D00),
-    Color(0xFFE9DDFF) to Color(0xFF47307A),
-    Color(0xFFC9F1EF) to Color(0xFF0F4D49),
-)
-
-/**
- * Group sender name colors for the dark scheme, in spec order. Chosen with
- * [one.inbox.ui.components.senderColorIndex]; use [senderColor] to get the one for the current scheme.
- */
-val SenderColors: List<Color> = listOf(
-    Color(0xFFFFB1C8),
-    Color(0xFF9FE0A8),
-    Color(0xFFA8C8FF),
-    Color(0xFFFFD08A),
-    Color(0xFFD7BCFF),
-    Color(0xFF8EE6DE),
-)
-
-/** The "Done ✓" green on the dark scheme. */
-val DoneGreenDark: Color = Color(0xFF9FE0A8)
-
-/** The "Done ✓" green on the light scheme: deep enough for 4.5:1 on light surfaces. */
-val DoneGreenLight: Color = Color(0xFF1E6B2E)
-
-/** Whether this is the dark scheme (Palette A's dark surfaces), judged from the surface color. */
+/** Whether this is the dark scheme, judged from the surface color. */
 val ColorScheme.isDark: Boolean get() = surface.luminance() < 0.5f
 
-/** The "Done ✓" green for this scheme. */
-val ColorScheme.doneGreen: Color get() = if (isDark) DoneGreenDark else DoneGreenLight
+/** The one hue in the UI: unread counts and times, the selected app, "new since". */
+val ColorScheme.accent: Color get() = if (isDark) Color(0xFF7AA7FF) else Color(0xFF1F5FD1)
 
-/** Sender name color [index]: the pastel on the dark scheme, the deeper avatar-pair partner on the light one. */
-fun ColorScheme.senderColor(index: Int): Color = if (isDark) SenderColors[index] else AvatarPairs[index].second
+/** Text and icons on [accent]. */
+val ColorScheme.onAccent: Color get() = if (isDark) Color(0xFF0B1A33) else Color(0xFFFFFFFF)
+
+/** "Done" green, muted to sit in the neutral palette. */
+val ColorScheme.doneGreen: Color get() = if (isDark) Color(0xFF7CC48A) else Color(0xFF1E6B2E)
+
+private val SenderColorsDark = listOf(
+    Color(0xFFE8A0B4),
+    Color(0xFF8CC79A),
+    Color(0xFF9DB6E8),
+    Color(0xFFE0BE85),
+    Color(0xFFBFA8E6),
+    Color(0xFF85CFC7),
+)
+
+private val SenderColorsLight = listOf(
+    Color(0xFF8A2E4C),
+    Color(0xFF2E6B3A),
+    Color(0xFF2D4F8F),
+    Color(0xFF7A4F0E),
+    Color(0xFF5B3E8F),
+    Color(0xFF1F5E58),
+)
+
+/** How many group sender name colors there are; see [one.inbox.ui.components.senderColorIndex]. */
+const val SENDER_COLOR_COUNT = 6
+
+/** Group sender name color [index], muted, readable on incoming bubbles in either scheme. */
+fun ColorScheme.senderColor(index: Int): Color = (if (isDark) SenderColorsDark else SenderColorsLight)[index]

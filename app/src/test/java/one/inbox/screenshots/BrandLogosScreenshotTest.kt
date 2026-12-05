@@ -68,7 +68,7 @@ class BrandLogosScreenshotTest {
                         packages.drop(4).forEach { (name, pkg) -> AppTile(name, logo(pkg), false, 0, null) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        packages.forEachIndexed { i, (name, pkg) -> Avatar(name, "k$i", appIcon = logo(pkg), size = 38.dp) }
+                        packages.forEach { (name, pkg) -> Avatar(name, appIcon = logo(pkg), size = 38.dp) }
                     }
                 }
             }

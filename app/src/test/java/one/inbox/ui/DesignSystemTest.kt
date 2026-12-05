@@ -4,20 +4,18 @@ import androidx.compose.animation.core.SnapSpec
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import one.inbox.ui.components.avatarPairIndex
 import one.inbox.ui.components.initialsOf
 import one.inbox.ui.components.senderColorIndex
-import one.inbox.ui.theme.AvatarPairs
-import one.inbox.ui.theme.DoneGreenDark
-import one.inbox.ui.theme.DoneGreenLight
 import one.inbox.ui.theme.ExpressiveMotion
-import one.inbox.ui.theme.SenderColors
-import one.inbox.ui.theme.VioletNightDark
-import one.inbox.ui.theme.VioletNightLight
+import one.inbox.ui.theme.QuietDark
+import one.inbox.ui.theme.QuietLight
+import one.inbox.ui.theme.SENDER_COLOR_COUNT
+import one.inbox.ui.theme.accent
 import one.inbox.ui.theme.doneGreen
 import one.inbox.ui.theme.isDark
-import one.inbox.ui.theme.senderColor
 import one.inbox.ui.theme.motionEnabled
+import one.inbox.ui.theme.onAccent
+import one.inbox.ui.theme.senderColor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -27,18 +25,14 @@ import kotlin.random.Random
 class DesignSystemTest {
 
     @Test
-    fun avatarPairIndexIsStableAndInRange() {
-        assertEquals(avatarPairIndex("com.whatsapp|Alex Tan"), avatarPairIndex("com.whatsapp|Alex Tan"))
+    fun senderColorIndexIsStableAndInRange() {
+        assertEquals(senderColorIndex("Alex Tan"), senderColorIndex("Alex Tan"))
         val random = Random(42)
         repeat(200) {
             val key = buildString { repeat(random.nextInt(0, 24)) { append(Char(random.nextInt(0x20, 0x7FF))) } }
-            val index = avatarPairIndex(key)
-            assertTrue("index $index for '$key' out of range", index in 0..5)
-            assertEquals(index, avatarPairIndex(key))
-            assertTrue(senderColorIndex(key) in 0..5)
+            assertTrue(senderColorIndex(key) in 0 until SENDER_COLOR_COUNT)
         }
-        assertEquals(6, AvatarPairs.size)
-        assertEquals(6, SenderColors.size)
+        assertEquals(6, SENDER_COLOR_COUNT)
     }
 
     @Test
@@ -69,26 +63,40 @@ class DesignSystemTest {
 
     @Test
     fun darkSchemeMatchesSpecTokens() {
-        assertEquals(Color(0xFFCDB8FF), VioletNightDark.primary)
-        assertEquals(Color(0xFF4B2F92), VioletNightDark.primaryContainer)
-        assertEquals(Color(0xFF6D2A1A), VioletNightDark.tertiaryContainer)
-        assertEquals(Color(0xFF1F4A6B), VioletNightDark.secondaryContainer)
-        assertEquals(Color(0xFF141218), VioletNightDark.background)
-        assertEquals(Color(0xFF1D1B22), VioletNightDark.surface)
-        assertEquals(Color(0xFF26232D), VioletNightDark.surfaceContainerHigh)
-        assertEquals(Color(0xFF2F2B38), VioletNightDark.surfaceContainerHighest)
-        assertEquals(Color(0xFFE8E0F0), VioletNightDark.onSurface)
-        assertEquals(Color(0xFFB3AAC2), VioletNightDark.onSurfaceVariant)
-        assertEquals(Color(0xFF331A6B), VioletNightDark.onPrimary)
-        assertEquals(Color(0xFFEBDDFF), VioletNightDark.onPrimaryContainer)
-        assertEquals(Color(0xFFFFB4A0), VioletNightDark.tertiary)
-        assertEquals(Color(0xFFFFDBD1), VioletNightDark.onTertiaryContainer)
-        assertEquals(Color(0xFFA8D3FF), VioletNightDark.secondary)
-        assertEquals(Color(0xFFD1E6FF), VioletNightDark.onSecondaryContainer)
-        assertEquals(Color(0xFF948F99), VioletNightDark.outline)
-        assertEquals(Color(0xFFFFB4AB), VioletNightDark.error)
-        assertEquals(Color(0xFF93000A), VioletNightDark.errorContainer)
-        assertEquals(Color(0xFFFFDAD6), VioletNightDark.onErrorContainer)
+        assertEquals(Color(0xFF121314), QuietDark.background)
+        assertEquals(Color(0xFF121314), QuietDark.surface)
+        assertEquals(Color(0xFF1A1B1D), QuietDark.surfaceContainer)
+        assertEquals(Color(0xFF222326), QuietDark.surfaceContainerHigh)
+        assertEquals(Color(0xFF2B2C30), QuietDark.surfaceContainerHighest)
+        assertEquals(Color(0xFFE6E6E6), QuietDark.onSurface)
+        assertEquals(Color(0xFF9A9CA1), QuietDark.onSurfaceVariant)
+        assertEquals(Color(0xFF2A2B2E), QuietDark.outlineVariant)
+        assertEquals(Color(0xFFE6E6E6), QuietDark.primary)
+        assertEquals(Color(0xFF121314), QuietDark.onPrimary)
+        assertEquals(Color(0xFF7AA7FF), QuietDark.accent)
+    }
+
+    @Test
+    fun lightSchemeMatchesSpecTokens() {
+        assertEquals(Color(0xFFFFFFFF), QuietLight.background)
+        assertEquals(Color(0xFFFFFFFF), QuietLight.surface)
+        assertEquals(Color(0xFFF2F2F3), QuietLight.surfaceContainerHigh)
+        assertEquals(Color(0xFFE8E8EA), QuietLight.surfaceContainerHighest)
+        assertEquals(Color(0xFF17181A), QuietLight.onSurface)
+        assertEquals(Color(0xFF5E6066), QuietLight.onSurfaceVariant)
+        assertEquals(Color(0xFFE3E3E5), QuietLight.outlineVariant)
+        assertEquals(Color(0xFF17181A), QuietLight.primary)
+        assertEquals(Color(0xFFFFFFFF), QuietLight.onPrimary)
+        assertEquals(Color(0xFF1F5FD1), QuietLight.accent)
+    }
+
+    @Test
+    fun noVioletLeftInTheSchemes() {
+        // The whole point: the primary is ink, not a hue.
+        for (scheme in listOf(QuietDark, QuietLight)) {
+            val p = scheme.primary
+            assertTrue("primary is neutral", maxOf(p.red, p.green, p.blue) - minOf(p.red, p.green, p.blue) < 0.03f)
+        }
     }
 
     private fun contrast(a: Color, b: Color): Float {
@@ -98,21 +106,20 @@ class DesignSystemTest {
     }
 
     @Test
-    fun doneGreenAndSenderColorsFollowTheScheme() {
-        assertTrue(VioletNightDark.isDark)
-        assertFalse(VioletNightLight.isDark)
-        assertEquals(DoneGreenDark, VioletNightDark.doneGreen)
-        assertEquals(DoneGreenLight, VioletNightLight.doneGreen)
-        for (scheme in listOf(VioletNightDark, VioletNightLight)) {
-            val green = scheme.doneGreen
-            assertTrue("done green on ${scheme.surfaceContainerHigh}", contrast(green, scheme.surfaceContainerHigh) >= 4.5f)
+    fun textColorsMeetContrast() {
+        assertTrue(QuietDark.isDark)
+        assertFalse(QuietLight.isDark)
+        for (scheme in listOf(QuietDark, QuietLight)) {
+            fun check(name: String, fg: Color, bg: Color) =
+                assertTrue("$name: ${contrast(fg, bg)}", contrast(fg, bg) >= 4.5f)
+            check("accent on surface", scheme.accent, scheme.surface)
+            check("onAccent on accent", scheme.onAccent, scheme.accent)
+            check("onSurfaceVariant on surface", scheme.onSurfaceVariant, scheme.surface)
+            check("onPrimary on primary", scheme.onPrimary, scheme.primary)
+            check("doneGreen on containerHigh", scheme.doneGreen, scheme.surfaceContainerHigh)
+            check("error on surface", scheme.error, scheme.surface)
             // Sender names sit on incoming bubbles (surfaceContainerHigh).
-            repeat(SenderColors.size) { i ->
-                val c = scheme.senderColor(i)
-                assertTrue("sender $i: ${contrast(c, scheme.surfaceContainerHigh)}", contrast(c, scheme.surfaceContainerHigh) >= 4.5f)
-            }
+            repeat(SENDER_COLOR_COUNT) { i -> check("sender $i", scheme.senderColor(i), scheme.surfaceContainerHigh) }
         }
-        assertEquals(SenderColors[0], VioletNightDark.senderColor(0))
-        assertEquals(AvatarPairs[0].second, VioletNightLight.senderColor(0))
     }
 }

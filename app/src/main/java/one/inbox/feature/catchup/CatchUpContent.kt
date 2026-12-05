@@ -81,7 +81,7 @@ import one.inbox.summary.CatchUp
 import one.inbox.summary.CatchUpItem
 import one.inbox.summary.StoredCatchUp
 import one.inbox.ui.components.Avatar
-import one.inbox.ui.components.OneInboxTonalButton
+import one.inbox.ui.components.OneInboxOutlinedButton
 import one.inbox.ui.components.SectionCard
 import one.inbox.ui.theme.ExpressiveMotion
 import one.inbox.ui.theme.OneInboxTheme
@@ -439,7 +439,6 @@ private fun ItemRow(
     ) {
         Avatar(
             title = label?.title ?: label?.appName.orEmpty(),
-            colorKey = item.conversationKey,
             appIcon = iconOf(item.conversationKey),
             size = 32.dp,
         )
@@ -478,7 +477,7 @@ private fun ActionBar(hasLatest: Boolean, running: Boolean, onSummarize: () -> U
             val half = (maxWidth - ActionGap) / 2 - ButtonHorizontalPadding * 2
             val stacked = hasLatest && with(density) { widest.toDp() } > half
             val markAllRead = @Composable { modifier: Modifier ->
-                OneInboxTonalButton(
+                OneInboxOutlinedButton(
                     onClick = onMarkAllRead,
                     modifier = modifier.heightIn(min = 52.dp),
                     contentPadding = ButtonPadding,

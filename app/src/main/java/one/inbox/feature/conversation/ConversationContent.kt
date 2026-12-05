@@ -188,7 +188,6 @@ private fun ConversationTopBar(state: ConversationUiState, appIcon: ImageBitmap?
             Spacer(Modifier.width(4.dp))
             Avatar(
                 title = state.title,
-                colorKey = state.conversationKey.ifEmpty { state.title },
                 appIcon = null,
                 size = 38.dp,
             )

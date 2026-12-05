@@ -36,9 +36,10 @@ import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import one.inbox.ui.components.AppTile
 import one.inbox.ui.components.Avatar
-import one.inbox.ui.components.avatarPairIndex
 import one.inbox.ui.components.CountPill
-import one.inbox.ui.components.SectionCard
+import one.inbox.ui.components.OneInboxButton
+import one.inbox.ui.components.OneInboxOutlinedButton
+import one.inbox.ui.components.SectionLabel
 import one.inbox.ui.theme.OneInboxTheme
 import org.junit.Rule
 import org.junit.Test
@@ -66,19 +67,17 @@ class ComponentsScreenshotTest {
                     Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Label("Avatars: 6 pairs, then with app badge, then 38dp / 32dp")
+                    Label("Avatars: neutral, then with app badge, then 38dp / 32dp")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        titles.forEachIndexed { i, t -> Avatar(t, colorKeyFor(i), appIcon = null) }
+                        titles.forEach { t -> Avatar(t, appIcon = null) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        titles.forEachIndexed { i, t ->
-                            Avatar(t, colorKeyFor(i), appIcon = if (i % 2 == 0) green else blue)
-                        }
+                        titles.forEachIndexed { i, t -> Avatar(t, appIcon = if (i % 2 == 0) green else blue) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Avatar("Lily", colorKeyFor(0), appIcon = green, size = 38.dp)
-                        Avatar("Jason", colorKeyFor(2), appIcon = blue, size = 32.dp)
-                        Avatar("Mei", colorKeyFor(4), appIcon = green, size = 32.dp)
+                        Avatar("Lily", appIcon = green, size = 38.dp)
+                        Avatar("Jason", appIcon = blue, size = 32.dp)
+                        Avatar("Mei", appIcon = green, size = 32.dp)
                     }
                     Label("AppTiles: All, icon, icon selected + 3, letter selected, letter + 120")
                     Row(
@@ -92,28 +91,18 @@ class ComponentsScreenshotTest {
                         AppTile("Signal", icon = null, selected = true, unread = 0, onClick = {})
                         AppTile("Line", icon = null, selected = false, unread = 120, onClick = {})
                     }
-                    Label("CountPill: 1, 42, 120")
+                    Label("CountPill: accent 1, 42, 120; neutral 7")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CountPill(1)
                         CountPill(42)
                         CountPill(120)
+                        CountPill(7, emphasized = false)
                     }
-                    val cs = MaterialTheme.colorScheme
+                    SectionLabel("Needs reply", trailing = "2")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DemoCard("⚠ Needs your reply", cs.tertiaryContainer, cs.onTertiaryContainer, Modifier.weight(1f))
-                        DemoCard("💬 Worth knowing", cs.secondaryContainer, cs.onSecondaryContainer, Modifier.weight(1f))
+                        OneInboxOutlinedButton(onClick = {}) { Text("Mark all read") }
+                        OneInboxButton(onClick = {}) { Text("Summarize") }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DemoCard("Primary", cs.primaryContainer, cs.onPrimaryContainer, Modifier.weight(1f))
-                        DemoCard("Error", cs.errorContainer, cs.onErrorContainer, Modifier.weight(1f))
-                    }
-                    SectionCard(
-                        containerColor = cs.surfaceContainerHigh,
-                        contentColor = cs.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth(),
-                        title = "🔕 Low priority · 4",
-                        trailing = { Icon(Icons.Filled.ExpandMore, contentDescription = "Expand") },
-                    ) { Text("Collapsed card with a trailing chevron.") }
                 }
             }
         }
@@ -123,7 +112,7 @@ class ComponentsScreenshotTest {
     @Test
     fun avatarWithoutAppIconHasNoBadge() {
         compose.setContent {
-            OneInboxTheme(darkTheme = true) { Avatar("Alex Tan", "k", appIcon = null) }
+            OneInboxTheme(darkTheme = true) { Avatar("Alex Tan", appIcon = null) }
         }
         compose.onNodeWithTag("avatar-badge").assertDoesNotExist()
     }
@@ -132,7 +121,7 @@ class ComponentsScreenshotTest {
     fun avatarWithAppIconHasBadge() {
         val icon = fakeIcon(Color(0xFF25D366))
         compose.setContent {
-            OneInboxTheme(darkTheme = true) { Avatar("Alex Tan", "k", appIcon = icon) }
+            OneInboxTheme(darkTheme = true) { Avatar("Alex Tan", appIcon = icon) }
         }
         compose.onNodeWithTag("avatar-badge").assertExists()
     }
@@ -166,18 +155,6 @@ class ComponentsScreenshotTest {
     private fun Label(text: String) {
         Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-
-    @Composable
-    private fun DemoCard(title: String, container: Color, content: Color, modifier: Modifier) {
-        SectionCard(containerColor = container, contentColor = content, modifier = modifier, title = title) {
-            Text("Body text on its paired role.", style = MaterialTheme.typography.bodyMedium)
-        }
-    }
-
-    /** Finds a key whose avatarPairIndex is [index], so the gallery shows every pair in spec order. */
-    private fun colorKeyFor(index: Int): String =
-        generateSequence(0) { it + 1 }.map { "key-$it" }
-            .first { avatarPairIndex(it) == index }
 
     private fun fakeIcon(color: Color): ImageBitmap {
         val bitmap = ImageBitmap(96, 96)

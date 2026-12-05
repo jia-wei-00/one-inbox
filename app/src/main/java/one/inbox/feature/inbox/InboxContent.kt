@@ -447,7 +447,7 @@ private fun ConversationListItem(
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Avatar(title = row.title, colorKey = row.key, appIcon = appIcon)
+        Avatar(title = row.title, appIcon = appIcon)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Row {

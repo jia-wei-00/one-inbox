@@ -29,7 +29,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.ui.semantics.role
 import one.inbox.data.AUTO_DELETE_CHOICES
-import one.inbox.ui.components.OneInboxTonalButton
+import one.inbox.ui.components.OneInboxOutlinedButton
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -300,7 +300,7 @@ private fun CleanupCard(
             color = colors.onSurfaceVariant,
         )
         Spacer(Modifier.height(14.dp))
-        OneInboxTonalButton(
+        OneInboxOutlinedButton(
             onClick = { confirming = true },
             enabled = state.readChats > 0,
             modifier = Modifier.fillMaxWidth(),

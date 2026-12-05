@@ -45,7 +45,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import one.inbox.ui.theme.doneGreen
 import one.inbox.ui.theme.OneInboxTheme
-import one.inbox.ui.components.OneInboxTonalButton
+import one.inbox.ui.components.OneInboxOutlinedButton
 
 enum class OnboardingStep { Access, Battery, Autostart, Recents }
 
@@ -220,7 +220,7 @@ private fun StepCard(
                     }
                     Spacer(Modifier.weight(1f))
                     if (onOpen != null) {
-                        OneInboxTonalButton(
+                        OneInboxOutlinedButton(
                             onClick = onOpen,
                             modifier = Modifier.semantics { contentDescription = "Open $title" },
                         ) {

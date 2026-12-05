@@ -4,8 +4,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import one.inbox.data.db.MessageEntity
-import one.inbox.ui.theme.VioletNightDark
-import one.inbox.ui.theme.VioletNightLight
+import one.inbox.ui.theme.QuietDark
+import one.inbox.ui.theme.QuietLight
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -110,7 +110,7 @@ class ConversationItemsTest {
 
     @Test
     fun bubbleTimeStaysReadableOnBothBubblesInBothSchemes() {
-        for (scheme in listOf(VioletNightDark, VioletNightLight)) {
+        for (scheme in listOf(QuietDark, QuietLight)) {
             val pairs = listOf(
                 scheme.onSurface to scheme.surfaceContainerHigh,
                 scheme.onPrimaryContainer to scheme.primaryContainer,
@@ -123,7 +123,7 @@ class ConversationItemsTest {
             }
         }
         // The incoming dark bubble already passes at 60%, so it keeps the spec's value.
-        assertEquals(0.6f, readableAlpha(VioletNightDark.onSurface, VioletNightDark.surfaceContainerHigh), 0.001f)
+        assertEquals(0.6f, readableAlpha(QuietDark.onSurface, QuietDark.surfaceContainerHigh), 0.001f)
     }
 
     private fun contrast(a: Color, b: Color): Double {
