@@ -6,19 +6,14 @@ import org.junit.Test
 class InboxLabelsTest {
 
     @Test
-    fun subtitleSaysAllCaughtUpWhenNothingUnread() {
-        assertEquals("All caught up", inboxSubtitle(totalUnread = 0, appsWithUnread = 0))
+    fun countLabelIsBlankWhenNothingUnread() {
+        assertEquals("", inboxCountLabel(0))
     }
 
     @Test
-    fun subtitleUsesSingularForOneApp() {
-        assertEquals("1 unread across 1 app", inboxSubtitle(totalUnread = 1, appsWithUnread = 1))
-        assertEquals("5 unread across 1 app", inboxSubtitle(totalUnread = 5, appsWithUnread = 1))
-    }
-
-    @Test
-    fun subtitleUsesPluralForSeveralApps() {
-        assertEquals("7 unread across 3 apps", inboxSubtitle(totalUnread = 7, appsWithUnread = 3))
+    fun countLabelShowsUnread() {
+        assertEquals("7 unread", inboxCountLabel(7))
+        assertEquals("1 unread", inboxCountLabel(1))
     }
 
     @Test

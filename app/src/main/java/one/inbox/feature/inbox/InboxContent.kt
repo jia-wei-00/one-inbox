@@ -41,7 +41,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -49,6 +50,10 @@ import androidx.compose.material.icons.automirrored.rounded.MenuOpen
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Summarize
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -93,18 +98,15 @@ import one.inbox.ui.components.Avatar
 import one.inbox.ui.components.CountPill
 import one.inbox.ui.theme.ExpressiveMotion
 import one.inbox.ui.theme.OneInboxTheme
+import one.inbox.ui.theme.accent
 
-private val SheetCorner = 28.dp
+/** The unread total beside the title ("7 unread"), or nothing when everything is read. */
+fun inboxCountLabel(totalUnread: Int): String = if (totalUnread > 0) "$totalUnread unread" else ""
 
-/** "7 unread across 3 apps", singular for one app, or "All caught up" when nothing is unread. */
-fun inboxSubtitle(totalUnread: Int, appsWithUnread: Int): String =
-    if (totalUnread == 0) {
-        "All caught up"
-    } else {
-        "$totalUnread unread across $appsWithUnread ${if (appsWithUnread == 1) "app" else "apps"}"
-    }
+/** Where row dividers start: past the 16dp padding, the 46dp avatar and its 14dp gap. */
+private val DividerInset = 76.dp
 
-/** The catch-up FAB text (after the ✨): the unread total when there is any. */
+/** The catch-up button text: the unread total when there is any. */
 fun catchUpLabel(totalUnread: Int): String =
     if (totalUnread > 0) "Catch up · $totalUnread" else "Catch up"
 
@@ -113,8 +115,8 @@ fun filterChipLabel(selected: String?, label: (String) -> String): String =
     selected?.let(label) ?: "All apps"
 
 /**
- * The inbox: a large title with the unread summary, the collapsible app rail, the conversation
- * list on a rounded sheet, the capture-health card and the extended catch-up FAB.
+ * The inbox: a one-line top bar (rail toggle, title, unread count, settings), the collapsible app
+ * rail, the flat conversation list, the capture-health strip and the catch-up button.
  */
 @Composable
 fun InboxContent(
@@ -192,7 +194,7 @@ fun InboxContent(
             CatchUpFab(if (state.loaded) state.totalUnread else 0, fabExpanded, onCatchUp, Modifier.navigationBarsPadding())
         },
     ) { padding ->
-        Row(Modifier.padding(padding).padding(top = 12.dp).fillMaxSize()) {
+        Row(Modifier.padding(padding).fillMaxSize()) {
             // Recreated once when the first real state arrives, so the rail and sheet corner start at
             // the stored value instead of animating away from the default; later toggles animate.
             key(state.loaded) {
@@ -224,16 +226,13 @@ private fun RowScope.RailAndSheet(
             slideOutHorizontally(ExpressiveMotion.defaultSpatialSpec(motionEnabled)) { -it } +
             fadeOut(ExpressiveMotion.fastEffectsSpec(motionEnabled)),
     ) {
-        AppRail(state.rail, state.selected, state.totalUnread, iconOf, onSelect)
+        Row {
+            AppRail(state.rail, state.selected, state.totalUnread, iconOf, onSelect)
+            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        }
     }
-    val topEnd by animateDpAsState(
-        if (railOpen) 0.dp else SheetCorner,
-        ExpressiveMotion.defaultEffectsSpec(motionEnabled),
-        label = "sheetCorner",
-    )
     Surface(
         Modifier.weight(1f).fillMaxHeight().nestedScroll(fabScroll),
-        shape = RoundedCornerShape(topStart = SheetCorner, topEnd = topEnd.coerceAtLeast(0.dp)),
         color = MaterialTheme.colorScheme.surface,
     ) {
         InboxList(state, listState, iconOf, onOpenConversation, onFixHealth, onDelete)
@@ -250,29 +249,40 @@ private fun InboxTopBar(
     motionEnabled: Boolean,
 ) {
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 8.dp, end = 4.dp, top = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            FilledTonalIconButton(
-                onClick = onToggleSidebar,
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = colors.surfaceContainerHighest,
-                    contentColor = colors.onSurface,
-                ),
-            ) {
+    Column(Modifier.fillMaxWidth().statusBarsPadding()) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 4.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onToggleSidebar) {
                 Icon(
                     if (state.sidebarOpen) Icons.AutoMirrored.Rounded.MenuOpen else Icons.Rounded.Menu,
                     contentDescription = if (state.sidebarOpen) "Hide apps" else "Show apps",
                 )
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(4.dp))
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "Inbox",
-                    Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = colors.onBackground,
-                    maxLines = 1,
-                )
+                // Title and count share a baseline; the pair centers against the chip and icons.
+                Row {
+                    Text(
+                        "Inbox",
+                        Modifier.semantics { heading() }.alignByBaseline(),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.onBackground,
+                        maxLines = 1,
+                    )
+                    // Before the first real state it stays empty, so nothing jumps.
+                    val count = if (state.loaded) inboxCountLabel(state.totalUnread) else ""
+                    if (count.isNotEmpty()) {
+                        Text(
+                            count,
+                            Modifier.padding(start = 10.dp).alignByBaseline(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
+                }
                 // As with the rail: no animation on the switch from the default state to the loaded one.
                 key(state.loaded) {
                     AnimatedVisibility(
@@ -291,16 +301,7 @@ private fun InboxTopBar(
                 Icon(Icons.Outlined.Settings, contentDescription = "Settings", tint = colors.onSurfaceVariant)
             }
         }
-        Text(
-            // Before the first real state an empty line holds the height, so nothing jumps.
-            if (state.loaded) inboxSubtitle(state.totalUnread, state.appsWithUnread) else "",
-            // Lines up with the "Inbox" title: 48dp menu button + 12dp gap.
-            Modifier.padding(start = 60.dp, end = 12.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        HorizontalDivider(color = colors.outlineVariant)
     }
 }
 
@@ -311,9 +312,9 @@ private fun FilterChip(text: String, appIcon: ImageBitmap?, onClick: () -> Unit,
     Surface(
         onClick = onClick,
         modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
-        color = colors.primaryContainer,
-        contentColor = colors.onPrimaryContainer,
+        shape = MaterialTheme.shapes.medium,
+        color = colors.surfaceContainerHighest,
+        contentColor = colors.onSurface,
     ) {
         Row(
             Modifier.padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
@@ -324,7 +325,7 @@ private fun FilterChip(text: String, appIcon: ImageBitmap?, onClick: () -> Unit,
                     appIcon,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(18.dp).clip(RoundedCornerShape(5.dp)),
+                    modifier = Modifier.size(18.dp).clip(RoundedCornerShape(4.dp)),
                 )
             } else {
                 Icon(Icons.Rounded.FilterList, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -347,14 +348,15 @@ private fun CatchUpFab(totalUnread: Int, expanded: Boolean, onClick: () -> Unit,
     // material3 clears the semantics of the FAB's (animated) text slot, so the button describes itself.
     val description = if (totalUnread > 0) "Catch up, $totalUnread unread" else "Catch up"
     ExtendedFloatingActionButton(
-        text = { Text(label, fontWeight = FontWeight.Bold, maxLines = 1) },
-        icon = { Text("✨", fontSize = 20.sp, modifier = Modifier.clearAndSetSemantics {}) },
+        text = { Text(label, fontWeight = FontWeight.Medium, maxLines = 1) },
+        icon = { Icon(Icons.Rounded.Summarize, contentDescription = null, modifier = Modifier.size(20.dp)) },
         expanded = expanded,
         onClick = onClick,
         modifier = modifier.semantics { contentDescription = description },
-        shape = RoundedCornerShape(20.dp),
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        shape = MaterialTheme.shapes.medium,
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        elevation = FloatingActionButtonDefaults.elevation(2.dp, 2.dp, 2.dp, 2.dp),
     )
 }
 
@@ -372,7 +374,7 @@ private fun InboxList(
     val showHealth = healthText(state.health) != null
     if (state.conversations.isEmpty()) {
         Column(Modifier.fillMaxSize()) {
-            if (showHealth) HealthBanner(state.health, onFixHealth, Modifier.padding(12.dp))
+            if (showHealth) HealthBanner(state.health, onFixHealth)
             EmptyInbox(Modifier.weight(1f).fillMaxWidth())
         }
         return
@@ -382,17 +384,20 @@ private fun InboxList(
         state = listState,
         modifier = Modifier.fillMaxSize().testTag("inbox-list"),
         // Room under the last row so the FAB never covers it.
-        contentPadding = PaddingValues(top = 10.dp, bottom = 96.dp + navBar),
+        contentPadding = PaddingValues(bottom = 96.dp + navBar),
     ) {
         if (showHealth) {
-            item(key = "health") {
-                HealthBanner(state.health, onFixHealth, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp))
-            }
+            item(key = "health") { HealthBanner(state.health, onFixHealth) }
         }
-        items(state.conversations, key = { it.key }) { row ->
-            SwipeToDelete(onDelete = { onDelete(row.key) }) {
-                ConversationListItem(row, iconOf(row.packageName), onDelete = { onDelete(row.key) }) {
-                    onOpenConversation(row.key)
+        itemsIndexed(state.conversations, key = { _, row -> row.key }) { index, row ->
+            Column {
+                SwipeToDelete(onDelete = { onDelete(row.key) }) {
+                    ConversationListItem(row, iconOf(row.packageName), onDelete = { onDelete(row.key) }) {
+                        onOpenConversation(row.key)
+                    }
+                }
+                if (index < state.conversations.lastIndex) {
+                    HorizontalDivider(Modifier.padding(start = DividerInset), color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
         }
@@ -444,7 +449,7 @@ private fun ConversationListItem(
                 customActions = listOf(CustomAccessibilityAction("Delete chat") { onDelete(); true })
             }
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Avatar(title = row.title, appIcon = appIcon)
@@ -455,7 +460,7 @@ private fun ConversationListItem(
                     row.title,
                     Modifier.weight(1f).alignByBaseline(),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = if (unread) FontWeight.Bold else FontWeight.Medium,
+                    fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Normal,
                     color = colors.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -465,8 +470,8 @@ private fun ConversationListItem(
                     formatListTime(row.lastMessageAt),
                     Modifier.alignByBaseline(),
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (unread) FontWeight.Bold else FontWeight.Medium,
-                    color = if (unread) colors.primary else colors.onSurfaceVariant,
+                    fontWeight = if (unread) FontWeight.Medium else FontWeight.Normal,
+                    color = if (unread) colors.accent else colors.onSurfaceVariant,
                     maxLines = 1,
                 )
             }

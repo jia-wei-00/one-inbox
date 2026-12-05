@@ -1,7 +1,5 @@
 package one.inbox.feature.inbox
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,16 +7,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.SyncProblem
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,40 +40,20 @@ private fun healthIcon(health: CaptureHealth): ImageVector = when (health) {
     else -> Icons.Rounded.ErrorOutline
 }
 
-/** A rounded errorContainer card at the top of the list when capture isn't healthy; nothing when it is. */
+/** A flat strip at the top of the list when capture isn't healthy; nothing when it is. */
 @Composable
 fun HealthBanner(health: CaptureHealth, onFix: () -> Unit, modifier: Modifier = Modifier) {
     val text = healthText(health) ?: return
     val colors = MaterialTheme.colorScheme
-    Surface(
-        modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = colors.errorContainer,
-        contentColor = colors.onErrorContainer,
-    ) {
-        Row(Modifier.padding(start = 14.dp, top = 14.dp, end = 8.dp, bottom = 4.dp)) {
-            Box(
-                Modifier.size(36.dp).background(colors.onErrorContainer.copy(alpha = 0.14f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(healthIcon(health), contentDescription = null, modifier = Modifier.size(20.dp))
-            }
+    Column(modifier.fillMaxWidth()) {
+        Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp)) {
+            Icon(healthIcon(health), contentDescription = null, tint = colors.error, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text,
-                    Modifier.padding(top = 2.dp, end = 6.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onErrorContainer,
-                )
-                TextButton(
-                    onClick = onFix,
-                    modifier = Modifier.align(Alignment.End),
-                    colors = ButtonDefaults.textButtonColors(contentColor = colors.onErrorContainer),
-                ) {
-                    Text(healthAction(health), fontWeight = FontWeight.Bold)
-                }
-            }
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = colors.onSurface)
         }
+        TextButton(onClick = onFix, modifier = Modifier.align(Alignment.End).padding(end = 4.dp)) {
+            Text(healthAction(health), fontWeight = FontWeight.Medium)
+        }
+        HorizontalDivider(color = colors.outlineVariant)
     }
 }

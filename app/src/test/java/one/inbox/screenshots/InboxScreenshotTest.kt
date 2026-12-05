@@ -135,6 +135,22 @@ class InboxScreenshotTest {
     }
 
     @Test
+    fun inbox_light() = capture("inbox_light", baseState(), dark = false)
+
+    @Test
+    fun unreadCountSitsBesideTheTitle() {
+        compose.setContent { OneInboxTheme(darkTheme = true) { Content(baseState()) } }
+        compose.onNodeWithText("7 unread").assertExists()
+        compose.onNodeWithText("7 unread across 3 apps").assertDoesNotExist()
+    }
+
+    @Test
+    fun fabHasNoSparkle() {
+        compose.setContent { OneInboxTheme(darkTheme = true) { Content(baseState()) } }
+        compose.onNodeWithText("✨", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
     fun inbox_fontScale130() = capture("inbox_fontScale130", baseState(), fontScale = 1.3f)
 
     @Test
@@ -271,11 +287,11 @@ class InboxScreenshotTest {
         assertEquals(1, undone)
     }
 
-    private fun capture(name: String, state: InboxUiState, fontScale: Float = 1f) {
+    private fun capture(name: String, state: InboxUiState, fontScale: Float = 1f, dark: Boolean = true) {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
-                OneInboxTheme(darkTheme = true) { Content(state) }
+                OneInboxTheme(darkTheme = dark) { Content(state) }
             }
         }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
