@@ -23,7 +23,7 @@ import kotlin.coroutines.cancellation.CancellationException
  * Mistral, OpenRouter, custom). Asks for JSON mode and spells out the shape in the system prompt;
  * a server that rejects JSON mode gets one retry without it.
  */
-class OpenAiSummarizer @Inject constructor(private val transport: HttpTransport) : Summarizer, ModelLister {
+class OpenAiSummarizer @Inject constructor(private val transport: HttpTransport) : ProviderClient {
 
     override suspend fun summarize(prompt: String, config: ProviderConfig, apiKey: String): SummarizeResult =
         try {

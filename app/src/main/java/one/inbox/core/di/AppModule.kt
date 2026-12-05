@@ -18,8 +18,11 @@ import kotlinx.coroutines.SupervisorJob
 import one.inbox.data.db.AppDatabase
 import one.inbox.data.db.InboxDao
 import one.inbox.data.db.MIGRATION_1_2
-import one.inbox.summary.ClaudeSummarizer
+import one.inbox.summary.ModelLister
+import one.inbox.summary.ProviderSummarizer
 import one.inbox.summary.Summarizer
+import one.inbox.summary.http.HttpTransport
+import one.inbox.summary.http.UrlConnectionTransport
 import javax.inject.Qualifier
 import javax.inject.Singleton
 
@@ -56,5 +59,11 @@ annotation class ApplicationScope
 @InstallIn(SingletonComponent::class)
 abstract class SummarizerModule {
     @Binds
-    abstract fun summarizer(impl: ClaudeSummarizer): Summarizer
+    abstract fun summarizer(impl: ProviderSummarizer): Summarizer
+
+    @Binds
+    abstract fun modelLister(impl: ProviderSummarizer): ModelLister
+
+    @Binds
+    abstract fun httpTransport(impl: UrlConnectionTransport): HttpTransport
 }
