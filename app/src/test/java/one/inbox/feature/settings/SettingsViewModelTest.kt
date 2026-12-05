@@ -20,7 +20,13 @@ import one.inbox.data.InboxCleaner
 import one.inbox.data.InboxRepository
 import one.inbox.data.db.AppDatabase
 import one.inbox.data.settings.ApiKeyStore
+import one.inbox.data.settings.ProviderSettings
 import one.inbox.data.settings.SettingsStore
+import one.inbox.summary.ModelListResult
+import one.inbox.summary.ModelLister
+import one.inbox.summary.provider.ProviderConfig
+import one.inbox.summary.provider.ProviderFormat
+import one.inbox.feature.catchup.MSG_NO_API_KEY
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -47,11 +53,28 @@ class SettingsViewModelTest {
         override fun launchIntent(pkg: String): Intent? = null
     }
     private var failing = false
+    private val stored = mutableMapOf<String, String>()
     private val keys = object : ApiKeyStore {
-        override suspend fun get(providerId: String): String? = null
-        override suspend fun set(providerId: String, key: String) { if (failing) throw IllegalStateException("keystore") }
-        override suspend fun clear(providerId: String) { if (failing) throw IllegalStateException("keystore") }
+        override suspend fun get(providerId: String): String? = stored[providerId]
+        override suspend fun set(providerId: String, key: String) {
+            if (failing) throw IllegalStateException("keystore")
+            stored[providerId] = key
+        }
+        override suspend fun clear(providerId: String) {
+            if (failing) throw IllegalStateException("keystore")
+            stored.remove(providerId)
+        }
     }
+
+    private var models: ModelListResult = ModelListResult.Ok(emptyList())
+    private var listCalls = 0
+    private val lister = object : ModelLister {
+        override suspend fun listModels(config: ProviderConfig, apiKey: String): ModelListResult {
+            listCalls++
+            return models
+        }
+    }
+    private lateinit var providers: ProviderSettings
 
     private lateinit var db: AppDatabase
     private lateinit var repo: InboxRepository
@@ -69,10 +92,10 @@ class SettingsViewModelTest {
     }
 
     private fun kotlinx.coroutines.test.TestScope.vm(): Pair<SettingsViewModel, SettingsStore> {
-        val store = SettingsStore(
-            PreferenceDataStoreFactory.create(scope = backgroundScope) { File(tmp.root, "t.preferences_pb") },
-        )
-        return SettingsViewModel(store, keys, appInfo, repo, InboxCleaner(repo, store)) to store
+        val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { File(tmp.root, "t.preferences_pb") }
+        val store = SettingsStore(dataStore)
+        providers = ProviderSettings(dataStore)
+        return SettingsViewModel(store, keys, appInfo, repo, InboxCleaner(repo, store), providers, lister) to store
     }
 
     @Test
@@ -153,5 +176,107 @@ class SettingsViewModelTest {
         assertEquals("Deleted 1 chat", cleanupMessage(1))
         assertEquals("Deleted 3 chats", cleanupMessage(3))
         assertEquals("No read chats to delete", cleanupMessage(0))
+    }
+
+    @Test
+    fun selectingProviderShowsItsOwnKeyState() = runTest {
+        stored["anthropic"] = "k-claude"
+        val (vm, _) = vm()
+        assertTrue(vm.state.first { it.hasKey }.hasKey)
+        vm.selectProvider("openai")
+        val openai = vm.state.first { it.provider.id == "openai" }
+        assertFalse(openai.hasKey)
+        assertEquals("ChatGPT (OpenAI)", openai.provider.displayName)
+        vm.selectProvider("anthropic")
+        assertTrue(vm.state.first { it.provider.id == "anthropic" && it.hasKey }.hasKey)
+    }
+
+    @Test
+    fun saveKeyStoresUnderActiveProvider() = runTest {
+        val (vm, _) = vm()
+        vm.selectProvider("deepseek")
+        vm.state.first { it.provider.id == "deepseek" }
+        vm.saveKey(" sk-ds ")
+        vm.state.first { it.hasKey }
+        assertEquals(mapOf("deepseek" to "sk-ds"), stored)
+        vm.clearKey()
+        vm.state.first { !it.hasKey }
+        assertTrue(stored.isEmpty())
+    }
+
+    @Test
+    fun modelAndUrlEditsAreSavedForActiveProvider() = runTest {
+        val (vm, _) = vm()
+        vm.selectProvider("qwen")
+        vm.saveModel("qwen-max")
+        vm.saveBaseUrl("https://dashscope.aliyuncs.com/compatible-mode/v1/")
+        val s = vm.state.first { it.provider.model == "qwen-max" && it.provider.baseUrl.contains("//dashscope.") }
+        assertEquals("https://dashscope.aliyuncs.com/compatible-mode/v1", s.provider.baseUrl)
+        assertEquals(null, s.urlError)
+    }
+
+    @Test
+    fun invalidUrlIsRejectedAndNotSaved() = runTest {
+        val (vm, _) = vm()
+        vm.saveBaseUrl("http://x.example.com")
+        val s = vm.state.first { it.urlError != null }
+        assertEquals(URL_ERROR, s.urlError)
+        assertEquals("https://api.anthropic.com", s.provider.baseUrl)
+    }
+
+    @Test
+    fun customFormatIsSaved() = runTest {
+        val (vm, _) = vm()
+        vm.selectProvider("custom")
+        vm.setCustomFormat(ProviderFormat.Anthropic)
+        assertEquals(ProviderFormat.Anthropic, vm.state.first { it.provider.format == ProviderFormat.Anthropic && it.provider.id == "custom" }.provider.format)
+    }
+
+    @Test
+    fun loadModelsFillsList() = runTest {
+        stored["anthropic"] = "k"
+        models = ModelListResult.Ok(listOf("a", "b"))
+        val (vm, _) = vm()
+        vm.state.first { it.hasKey }
+        vm.loadModels()
+        val s = vm.state.first { it.models.isNotEmpty() }
+        assertEquals(listOf("a", "b"), s.models)
+        assertFalse(s.modelsLoading)
+        assertEquals(null, s.modelsMessage)
+    }
+
+    @Test
+    fun loadModelsReportsFailureAndEmptyList() = runTest {
+        stored["anthropic"] = "k"
+        val (vm, _) = vm()
+        vm.state.first { it.hasKey }
+        models = ModelListResult.Failed("Invalid API key")
+        vm.loadModels()
+        assertEquals("Invalid API key", vm.state.first { it.modelsMessage != null }.modelsMessage)
+        models = ModelListResult.Ok(emptyList())
+        vm.loadModels()
+        assertEquals("No models returned", vm.state.first { it.modelsMessage == "No models returned" }.modelsMessage)
+    }
+
+    @Test
+    fun loadModelsWithoutKey() = runTest {
+        val (vm, _) = vm()
+        vm.loadModels()
+        assertEquals(MSG_NO_API_KEY, vm.state.first { it.modelsMessage != null }.modelsMessage)
+        assertEquals(0, listCalls)
+    }
+
+    @Test
+    fun switchingProviderClearsModelList() = runTest {
+        stored["anthropic"] = "k"
+        models = ModelListResult.Ok(listOf("a"))
+        val (vm, _) = vm()
+        vm.state.first { it.hasKey }
+        vm.loadModels()
+        vm.state.first { it.models.isNotEmpty() }
+        vm.selectProvider("mistral")
+        val s = vm.state.first { it.provider.id == "mistral" }
+        assertTrue(s.models.isEmpty())
+        assertEquals(null, s.modelsMessage)
     }
 }

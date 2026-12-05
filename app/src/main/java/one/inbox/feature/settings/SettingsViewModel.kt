@@ -6,11 +6,14 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -20,13 +23,23 @@ import one.inbox.core.ChatApps
 import one.inbox.data.InboxCleaner
 import one.inbox.data.InboxRepository
 import one.inbox.data.settings.ApiKeyStore
+import one.inbox.data.settings.ProviderSettings
 import one.inbox.data.settings.SettingsStore
+import one.inbox.feature.catchup.MSG_NO_API_KEY
+import one.inbox.summary.ModelListResult
+import one.inbox.summary.ModelLister
+import one.inbox.summary.provider.ProviderConfig
+import one.inbox.summary.provider.ProviderFormat
+import one.inbox.summary.provider.ProviderPreset
 import one.inbox.summary.provider.Providers
+import one.inbox.summary.provider.isValidBaseUrl
+import one.inbox.summary.provider.toConfig
 import javax.inject.Inject
 
 data class AppToggle(val packageName: String, val label: String, val allowed: Boolean)
 
 data class SettingsUiState(
+    /** Whether the selected provider has a saved key. */
     val hasKey: Boolean = false,
     val keyMessage: String? = null,
     val apps: List<AppToggle> = emptyList(),
@@ -37,14 +50,28 @@ data class SettingsUiState(
     val cleanupMessage: String? = null,
     /** A chosen auto-delete period that would delete chats right away, waiting for confirmation. */
     val confirmAutoDelete: AutoDeleteConfirm? = null,
+    val providers: List<ProviderPreset> = Providers.ALL,
+    /** The selected provider, with the owner's model and URL edits applied. */
+    val provider: ProviderConfig = Providers.preset(Providers.DEFAULT_ID).toConfig(),
+    /** Model ids from the last "Load models", for the picker. */
+    val models: List<String> = emptyList(),
+    val modelsLoading: Boolean = false,
+    val modelsMessage: String? = null,
+    val urlError: String? = null,
 )
 
 data class AutoDeleteConfirm(val days: Int, val chats: Int)
 
 private data class CleanupState(val days: Int, val readChats: Int, val message: String?, val confirm: AutoDeleteConfirm?)
 
+private data class ModelsState(val ids: List<String> = emptyList(), val loading: Boolean = false, val message: String? = null)
+
+private data class ProviderState(val config: ProviderConfig, val models: ModelsState, val urlError: String?)
+
 const val MSG_KEY_SAVED = "Key saved"
 const val MSG_KEY_SAVE_FAILED = "Couldn't save the key"
+const val URL_ERROR = "Use an https:// URL"
+const val MSG_NO_MODELS = "No models returned"
 
 fun cleanupMessage(deleted: Int): String = when (deleted) {
     0 -> "No read chats to delete"
@@ -52,6 +79,7 @@ fun cleanupMessage(deleted: Int): String = when (deleted) {
     else -> "Deleted $deleted chats"
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val settings: SettingsStore,
@@ -59,11 +87,19 @@ class SettingsViewModel @Inject constructor(
     private val appInfo: AppInfoProvider,
     private val inbox: InboxRepository,
     private val cleaner: InboxCleaner,
+    private val providers: ProviderSettings,
+    private val modelLister: ModelLister,
 ) : ViewModel() {
-    private val hasKey = MutableStateFlow(false)
+    /** Bumped on every key save or clear, so [hasKey] re-reads the store. */
+    private val keyVersion = MutableStateFlow(0)
     private val keyMessage = MutableStateFlow<String?>(null)
     private val cleanupStatus = MutableStateFlow<String?>(null)
     private val pendingAutoDelete = MutableStateFlow<AutoDeleteConfirm?>(null)
+    private val models = MutableStateFlow(ModelsState())
+    private val urlError = MutableStateFlow<String?>(null)
+
+    private val hasKey = combine(providers.activeId, keyVersion) { id, _ -> id }
+        .mapLatest { id -> readKey(id) != null }
 
     // PackageManager lookups (isLaunchable, label) stay off the main thread.
     private val apps = combine(settings.allowedPackages, settings.seenPackages) { allowed, seen ->
@@ -81,23 +117,43 @@ class SettingsViewModel @Inject constructor(
         ::CleanupState,
     )
 
-    val state: StateFlow<SettingsUiState> = combine(hasKey, keyMessage, apps, cleanup) { key, msg, apps, c ->
-        SettingsUiState(key, msg, apps, c.days, c.readChats, c.message, c.confirm)
+    private val provider = combine(providers.activeConfig, models, urlError, ::ProviderState)
+
+    val state: StateFlow<SettingsUiState> = combine(hasKey, keyMessage, apps, cleanup, provider) { key, msg, apps, c, p ->
+        SettingsUiState(
+            hasKey = key,
+            keyMessage = msg,
+            apps = apps,
+            autoDeleteDays = c.days,
+            readChats = c.readChats,
+            cleanupMessage = c.message,
+            confirmAutoDelete = c.confirm,
+            provider = p.config,
+            models = p.models.ids,
+            modelsLoading = p.models.loading,
+            modelsMessage = p.models.message,
+            urlError = p.urlError,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
-    init {
-        viewModelScope.launch { hasKey.value = readKey() != null }
-    }
-
     fun icon(packageName: String): ImageBitmap? = appInfo.icon(packageName)
+
+    /** Switches the provider Catch-up uses; the screen then shows that provider's own key, model and URL. */
+    fun selectProvider(id: String) {
+        keyMessage.value = null
+        models.value = ModelsState()
+        urlError.value = null
+        viewModelScope.launch { providers.setActive(id) }
+    }
 
     fun saveKey(raw: String, onSaved: () -> Unit = {}) {
         val key = raw.trim()
         if (key.isEmpty()) return
         viewModelScope.launch {
             keyMessage.value = try {
-                withContext(Dispatchers.IO) { apiKeys.set(Providers.DEFAULT_ID, key) }
-                hasKey.value = true
+                val id = providers.activeId.first()
+                withContext(Dispatchers.IO) { apiKeys.set(id, key) }
+                keyVersion.value++
                 onSaved()
                 MSG_KEY_SAVED
             } catch (e: CancellationException) {
@@ -111,13 +167,52 @@ class SettingsViewModel @Inject constructor(
     fun clearKey() {
         viewModelScope.launch {
             try {
-                withContext(Dispatchers.IO) { apiKeys.clear(Providers.DEFAULT_ID) }
-                hasKey.value = false
+                val id = providers.activeId.first()
+                withContext(Dispatchers.IO) { apiKeys.clear(id) }
+                keyVersion.value++
                 keyMessage.value = null
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 keyMessage.value = MSG_KEY_SAVE_FAILED
+            }
+        }
+    }
+
+    /** Blank restores the preset's default model. */
+    fun saveModel(raw: String) {
+        viewModelScope.launch { providers.setModel(providers.activeId.first(), raw) }
+    }
+
+    /** Blank restores the preset's URL; anything but https is refused and not saved. */
+    fun saveBaseUrl(raw: String) {
+        val url = raw.trim()
+        if (url.isNotEmpty() && !isValidBaseUrl(url)) {
+            urlError.value = URL_ERROR
+            return
+        }
+        urlError.value = null
+        viewModelScope.launch { providers.setBaseUrl(providers.activeId.first(), url) }
+    }
+
+    fun setCustomFormat(format: ProviderFormat) {
+        viewModelScope.launch { providers.setCustomFormat(format) }
+    }
+
+    /** Asks the selected endpoint for its models, with the saved key. */
+    fun loadModels() {
+        viewModelScope.launch {
+            val config = providers.activeConfig.first()
+            val key = readKey(config.id)
+            if (key == null) {
+                models.value = ModelsState(message = MSG_NO_API_KEY)
+                return@launch
+            }
+            models.value = ModelsState(loading = true)
+            models.value = when (val result = modelLister.listModels(config, key)) {
+                is ModelListResult.Ok ->
+                    if (result.ids.isEmpty()) ModelsState(message = MSG_NO_MODELS) else ModelsState(ids = result.ids)
+                is ModelListResult.Failed -> ModelsState(message = result.message)
             }
         }
     }
@@ -160,12 +255,11 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    private suspend fun readKey(): String? = try {
-        withContext(Dispatchers.IO) { apiKeys.get(Providers.DEFAULT_ID) }
+    private suspend fun readKey(providerId: String): String? = try {
+        withContext(Dispatchers.IO) { apiKeys.get(providerId) }?.takeIf { it.isNotBlank() }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         null
     }
-
 }
