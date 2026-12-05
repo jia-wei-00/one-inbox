@@ -26,6 +26,7 @@ import one.inbox.core.AppInfoProvider
 import one.inbox.data.InboxRepository
 import one.inbox.data.db.AppDatabase
 import one.inbox.data.settings.ApiKeyStore
+import one.inbox.data.settings.ProviderSettings
 import one.inbox.data.settings.SettingsStore
 import one.inbox.summary.provider.ProviderConfig
 import one.inbox.summary.CatchUpRepository
@@ -98,16 +99,23 @@ class CatchUpViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun TestScope.repo(key: String?, summarizer: Summarizer) = CatchUpRepository(
-        inbox,
-        SettingsStore(PreferenceDataStoreFactory.create(scope = backgroundScope) { File(tmp.root, "t.preferences_pb") }),
-        FakeKeyStore(key),
-        summarizer,
-        backgroundScope, // stands in for the application scope: outlives the ViewModel
-    )
+    private lateinit var providers: ProviderSettings
+
+    private fun TestScope.repo(key: String?, summarizer: Summarizer): CatchUpRepository {
+        val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { File(tmp.root, "t.preferences_pb") }
+        providers = ProviderSettings(dataStore)
+        return CatchUpRepository(
+            inbox,
+            SettingsStore(dataStore),
+            providers,
+            FakeKeyStore(key),
+            summarizer,
+            backgroundScope, // stands in for the application scope: outlives the ViewModel
+        )
+    }
 
     private fun TestScope.vm(repo: CatchUpRepository): CatchUpViewModel =
-        CatchUpViewModel(repo, inbox, appInfo).also {
+        CatchUpViewModel(repo, inbox, appInfo, providers).also {
             it.state.onEach { }.launchIn(backgroundScope)
         }
 
@@ -166,7 +174,7 @@ class CatchUpViewModelTest {
         vm.summarize()
         val s = vm.state.first { it.message != null }
         assertFalse(s.running)
-        assertEquals("Add your Claude API key in Settings", s.message)
+        assertEquals("Add an API key in Settings", s.message)
         assertNull(s.latest)
     }
 
@@ -210,5 +218,13 @@ class CatchUpViewModelTest {
         assertEquals("com.whatsapp", packageOf("0|com.whatsapp|Mom"))
         assertEquals("org.telegram.messenger", packageOf("0|org.telegram.messenger|Bob|with|bars"))
         assertNull(packageOf("malformed-key"))
+    }
+
+    @Test
+    fun stateNamesTheActiveProvider() = runTest {
+        val vm = vm(null, GatedSummarizer(CompletableDeferred(), REPLY_JSON))
+        assertEquals("Claude", vm.state.first().providerName)
+        providers.setActive("qwen")
+        assertEquals("Qwen (Alibaba)", vm.state.first { it.providerName != "Claude" }.providerName)
     }
 }

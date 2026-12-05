@@ -32,8 +32,11 @@ class CatchUpLabelsTest {
 
     @Test
     fun subtitleWithSummary() {
-        assertEquals("62 unread · 6 apps · 5 min ago", catchUpSubtitle(stored(62, 6, now - 5 * minute), now))
-        assertEquals("1 unread · 1 app · just now", catchUpSubtitle(stored(1, 1, now), now))
+        assertEquals("62 unread · 6 apps · 5 min ago · Claude", catchUpSubtitle(stored(62, 6, now - 5 * minute), now))
+        assertEquals(
+            "1 unread · 1 app · just now · DeepSeek",
+            catchUpSubtitle(stored(1, 1, now).copy(providerName = "DeepSeek"), now),
+        )
     }
 
     @Test
@@ -61,13 +64,20 @@ class CatchUpLabelsTest {
     fun messageKinds() {
         assertEquals(CatchUpMessageKind.NoKey, messageKind(MSG_NO_API_KEY))
         assertEquals(CatchUpMessageKind.NothingUnread, messageKind(MSG_NO_UNREAD))
-        assertEquals(CatchUpMessageKind.Refused, messageKind(MSG_REFUSED))
+        assertEquals(CatchUpMessageKind.Refused, messageKind(refusedMessage("Qwen (Alibaba)")))
+        assertEquals("Qwen (Alibaba) declined to summarize this batch.", refusedMessage("Qwen (Alibaba)"))
+        assertEquals("Add an API key in Settings", MSG_NO_API_KEY)
+        assertEquals("Nothing unread", MSG_NO_UNREAD)
         assertEquals(CatchUpMessageKind.Failed, messageKind("No connection"))
     }
 
     @Test
-    fun lowPriorityTitleCarriesTheCount() {
-        assertEquals("🔕 Low priority · 31", lowPriorityTitle(31))
+    fun introNamesTheProvider() {
+        assertEquals(
+            "Gemini reads your unread chats and sorts them into Needs your reply, Worth knowing and Low priority. " +
+                "Nothing is sent until you tap Summarize.",
+            introBody("Gemini"),
+        )
     }
 
     private fun stored(unread: Int, apps: Int, at: Long) =

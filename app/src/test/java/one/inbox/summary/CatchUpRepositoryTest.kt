@@ -11,6 +11,7 @@ import one.inbox.capture.CapturedMessage
 import one.inbox.data.InboxRepository
 import one.inbox.data.db.AppDatabase
 import one.inbox.data.settings.ApiKeyStore
+import one.inbox.data.settings.ProviderSettings
 import one.inbox.data.settings.SettingsStore
 import one.inbox.summary.provider.ProviderConfig
 import org.junit.After
@@ -38,9 +39,13 @@ private class FakeKeyStore(key: String?, providerId: String = "anthropic") : Api
 private class FakeSummarizer(var result: SummarizeResult) : Summarizer {
     var calls = 0
     var lastPrompt: String? = null
+    var lastConfig: ProviderConfig? = null
+    var lastKey: String? = null
     override suspend fun summarize(prompt: String, config: ProviderConfig, apiKey: String): SummarizeResult {
         calls++
         lastPrompt = prompt
+        lastConfig = config
+        lastKey = apiKey
         return result
     }
 }
@@ -66,13 +71,18 @@ class CatchUpRepositoryTest {
     @After
     fun tearDown() = db.close()
 
-    private fun TestScope.repo(key: String?, summarizer: Summarizer) = CatchUpRepository(
-        inbox,
-        SettingsStore(PreferenceDataStoreFactory.create(scope = backgroundScope) { File(tmp.root, "t.preferences_pb") }),
-        FakeKeyStore(key),
-        summarizer,
-        backgroundScope,
-    )
+    private lateinit var providers: ProviderSettings
+    private lateinit var settings: SettingsStore
+
+    private fun TestScope.repo(key: String?, summarizer: Summarizer) = repo(FakeKeyStore(key), summarizer)
+
+    private fun TestScope.repo(keys: FakeKeyStore, summarizer: Summarizer): CatchUpRepository {
+        // One DataStore, as in the app: settings and provider settings share the "settings" file.
+        val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { File(tmp.root, "t.preferences_pb") }
+        settings = SettingsStore(dataStore)
+        providers = ProviderSettings(dataStore)
+        return CatchUpRepository(inbox, settings, providers, keys, summarizer, backgroundScope)
+    }
 
     private fun msg(dedupe: String, conv: String, pkg: String, ts: Long) =
         CapturedMessage(conv, pkg, conv, false, "S", false, "text $dedupe", ts, dedupe)
@@ -161,11 +171,61 @@ class CatchUpRepositoryTest {
         assertEquals(CatchUpOutcome.Failed("No connection"), r.run())
         assertEquals(first, r.latest.first())
         s.result = SummarizeResult.Refused
-        assertEquals(CatchUpOutcome.Refused, r.run())
+        assertEquals(CatchUpOutcome.Refused("Claude"), r.run())
         assertEquals(first, r.latest.first())
         s.result = SummarizeResult.Json("not json")
         assertEquals(CatchUpOutcome.Failed("Couldn't read the summary"), r.run())
         assertEquals(first, r.latest.first())
         assertEquals(2, inbox.unread().size)
+    }
+
+    @Test
+    fun usesActiveProviderAndItsKey() = runTest {
+        seed()
+        val keys = FakeKeyStore("k-claude").apply { keys["deepseek"] = "k-ds" }
+        val s = FakeSummarizer(SummarizeResult.Json(REPLY_JSON))
+        val r = repo(keys, s)
+        providers.setActive("deepseek")
+        assertTrue(r.run() is CatchUpOutcome.Done)
+        assertEquals("deepseek", s.lastConfig!!.id)
+        assertEquals("k-ds", s.lastKey)
+        assertEquals("DeepSeek", r.latest.first()!!.providerName)
+    }
+
+    @Test
+    fun switchingToProviderWithoutKeyIsNoApiKey() = runTest {
+        seed()
+        val s = FakeSummarizer(SummarizeResult.Json(REPLY_JSON))
+        val r = repo("k-claude", s)
+        providers.setActive("openai")
+        assertEquals(CatchUpOutcome.NoApiKey, r.run())
+        assertEquals(0, s.calls)
+    }
+
+    @Test
+    fun upgradeKeepsClaude() = runTest {
+        seed()
+        val s = FakeSummarizer(SummarizeResult.Json(REPLY_JSON))
+        assertTrue(repo("k-claude", s).run() is CatchUpOutcome.Done)
+        assertEquals("anthropic", s.lastConfig!!.id)
+        assertEquals("claude-opus-5-5", s.lastConfig!!.model)
+        assertEquals("k-claude", s.lastKey)
+    }
+
+    @Test
+    fun fencedJsonIsParsed() = runTest {
+        seed()
+        val fenced = "```json\n" + REPLY_JSON + "\n```"
+        assertTrue(repo("k", FakeSummarizer(SummarizeResult.Json(fenced))).run() is CatchUpOutcome.Done)
+    }
+
+    @Test
+    fun oldStoredSummaryDecodesAsClaude() = runTest {
+        val r = repo("k", FakeSummarizer(SummarizeResult.Json(REPLY_JSON)))
+        settings.setLastCatchUpJson(
+            """{"catchUp":{"needsReply":[],"worthKnowing":[],"lowPriority":[]},"generatedAt":1,"includedIds":[],""" +
+                """"unreadCount":0,"appCount":0,"droppedCount":0}""",
+        )
+        assertEquals("Claude", r.latest.first()!!.providerName)
     }
 }

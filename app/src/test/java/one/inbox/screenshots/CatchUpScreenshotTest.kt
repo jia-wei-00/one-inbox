@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
 import one.inbox.feature.catchup.CatchUpContent
 import one.inbox.feature.catchup.CatchUpUiState
-import one.inbox.feature.catchup.INTRO_BODY
+import one.inbox.feature.catchup.introBody
 import one.inbox.feature.catchup.INTRO_TITLE
 import one.inbox.feature.catchup.ItemLabel
 import one.inbox.feature.catchup.MSG_NO_API_KEY
@@ -119,7 +119,7 @@ class CatchUpScreenshotTest {
         val state = mutableStateOf(CatchUpUiState())
         compose.setContent { content(state.value) }
         compose.onNodeWithText(INTRO_TITLE).assertExists()
-        compose.onNodeWithText(INTRO_BODY).assertExists()
+        compose.onNodeWithText(introBody("Claude")).assertExists()
         state.value = fullState()
         compose.onNodeWithText(INTRO_TITLE).assertDoesNotExist()
     }

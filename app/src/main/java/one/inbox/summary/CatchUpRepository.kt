@@ -21,9 +21,8 @@ import one.inbox.data.InboxRepository
 import one.inbox.data.db.ConversationEntity
 import one.inbox.data.db.MessageEntity
 import one.inbox.data.settings.ApiKeyStore
+import one.inbox.data.settings.ProviderSettings
 import one.inbox.data.settings.SettingsStore
-import one.inbox.summary.provider.Providers
-import one.inbox.summary.provider.toConfig
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -35,13 +34,15 @@ data class StoredCatchUp(
     val unreadCount: Int,
     val appCount: Int,
     val droppedCount: Int,
+    /** Who wrote it. Summaries saved before providers existed were all Claude's. */
+    val providerName: String = "Claude",
 )
 
 sealed interface CatchUpOutcome {
     data class Done(val stored: StoredCatchUp) : CatchUpOutcome
     data object NoUnread : CatchUpOutcome
     data object NoApiKey : CatchUpOutcome
-    data object Refused : CatchUpOutcome
+    data class Refused(val providerName: String) : CatchUpOutcome
     data class Failed(val message: String) : CatchUpOutcome
 }
 
@@ -49,6 +50,7 @@ sealed interface CatchUpOutcome {
 class CatchUpRepository @Inject constructor(
     private val inbox: InboxRepository,
     private val settings: SettingsStore,
+    private val providers: ProviderSettings,
     private val apiKeyStore: ApiKeyStore,
     private val summarizer: Summarizer,
     @ApplicationScope private val scope: CoroutineScope,
@@ -77,7 +79,7 @@ class CatchUpRepository @Inject constructor(
 
     /**
      * Runs a catch-up in the application scope, so leaving the screen never throws away a paid
-     * Claude call. Ignored while one is already running.
+     * provider call. Ignored while one is already running.
      */
     fun start() {
         if (!_running.compareAndSet(false, true)) return
@@ -92,26 +94,27 @@ class CatchUpRepository @Inject constructor(
 
     /** Summarizes unread messages. Never marks anything read; failures keep the previous summary. */
     suspend fun run(): CatchUpOutcome {
-        val apiKey = withContext(Dispatchers.IO) { apiKeyStore.get(Providers.DEFAULT_ID) }
+        val config = providers.activeConfig.first()
+        val apiKey = withContext(Dispatchers.IO) { apiKeyStore.get(config.id) }
         if (apiKey.isNullOrBlank()) return CatchUpOutcome.NoApiKey
         val unread = inbox.unread()
         if (unread.isEmpty()) return CatchUpOutcome.NoUnread
 
         val conversationKeys = unread.map { it.conversationKey }.distinct()
         val conversations = conversationKeys.associateWith { inbox.conversation(it).first() }
-        // The owner's replies since the oldest unread message, so Claude can tell what is answered.
+        // The owner's replies since the oldest unread message, so the model can tell what is answered.
         val own = conversationKeys.flatMap { key ->
             inbox.ownMessagesSince(key, unread.filter { it.conversationKey == key }.minOf { it.timestamp })
         }
         val input = buildSummaryInput(
             unread.map { toUnreadMessage(it, conversations) } + own.map { toUnreadMessage(it, conversations) },
         )
-        return when (val result = summarizer.summarize(input.prompt, Providers.preset(Providers.DEFAULT_ID).toConfig(), apiKey)) {
-            is SummarizeResult.Refused -> CatchUpOutcome.Refused
+        return when (val result = summarizer.summarize(input.prompt, config, apiKey)) {
+            is SummarizeResult.Refused -> CatchUpOutcome.Refused(config.displayName)
             is SummarizeResult.Failed -> CatchUpOutcome.Failed(result.message)
             is SummarizeResult.Json -> {
                 val catchUp = try {
-                    parseCatchUp(result.text, input.conversationIds)
+                    parseCatchUp(extractJsonObject(result.text), input.conversationIds)
                 } catch (e: SerializationException) {
                     return CatchUpOutcome.Failed("Couldn't read the summary")
                 } catch (e: IllegalArgumentException) {
@@ -124,6 +127,7 @@ class CatchUpRepository @Inject constructor(
                     unreadCount = input.includedIds.size,
                     appCount = input.appCount,
                     droppedCount = input.droppedCount,
+                    providerName = config.displayName,
                 )
                 settings.setLastCatchUpJson(json.encodeToString(stored))
                 CatchUpOutcome.Done(stored)

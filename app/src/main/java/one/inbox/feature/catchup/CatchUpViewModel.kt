@@ -13,14 +13,20 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import one.inbox.core.AppInfoProvider
 import one.inbox.data.InboxRepository
+import one.inbox.data.settings.ProviderSettings
 import one.inbox.summary.CatchUpOutcome
 import one.inbox.summary.CatchUpRepository
 import one.inbox.summary.StoredCatchUp
 import javax.inject.Inject
 
-const val MSG_NO_UNREAD = "Nothing unread 🎉"
-const val MSG_NO_API_KEY = "Add your Claude API key in Settings"
-const val MSG_REFUSED = "Claude declined to summarize this batch."
+const val MSG_NO_UNREAD = "Nothing unread"
+const val MSG_NO_API_KEY = "Add an API key in Settings"
+
+private const val REFUSED_SUFFIX = " declined to summarize this batch."
+
+fun refusedMessage(providerName: String): String = providerName + REFUSED_SUFFIX
+
+fun isRefusedMessage(message: String): Boolean = message.endsWith(REFUSED_SUFFIX)
 
 /** Display-ready name parts for one summarized conversation. [title] is null if the conversation row is gone; [appName] is null only if the key is malformed. */
 data class ItemLabel(val title: String?, val appName: String?)
@@ -31,6 +37,8 @@ data class CatchUpUiState(
     val running: Boolean = false,
     val message: String? = null,
     val labels: Map<String, ItemLabel> = emptyMap(),
+    /** The provider a new summary would use, for the intro text. */
+    val providerName: String = "Claude",
 )
 
 /** The package part of a conversation key (`"$userId|$pkg|$rest"`), or null if the key doesn't split. */
@@ -41,13 +49,14 @@ class CatchUpViewModel @Inject constructor(
     private val repo: CatchUpRepository,
     private val inbox: InboxRepository,
     private val appInfo: AppInfoProvider,
+    providers: ProviderSettings,
 ) : ViewModel() {
     private val message = repo.lastOutcome.map { outcome ->
         when (outcome) {
             null, is CatchUpOutcome.Done -> null
             CatchUpOutcome.NoUnread -> MSG_NO_UNREAD
             CatchUpOutcome.NoApiKey -> MSG_NO_API_KEY
-            CatchUpOutcome.Refused -> MSG_REFUSED
+            is CatchUpOutcome.Refused -> refusedMessage(outcome.providerName)
             is CatchUpOutcome.Failed -> outcome.message
         }
     }
@@ -57,9 +66,9 @@ class CatchUpViewModel @Inject constructor(
     }
 
     val state: StateFlow<CatchUpUiState> = combine(
-        latestWithLabels, repo.newSinceCount, repo.running, message,
-    ) { (latest, labels), newSince, isRunning, msg ->
-        CatchUpUiState(latest, newSince, isRunning, msg, labels)
+        latestWithLabels, repo.newSinceCount, repo.running, message, providers.activeConfig,
+    ) { (latest, labels), newSince, isRunning, msg, provider ->
+        CatchUpUiState(latest, newSince, isRunning, msg, labels, provider.displayName)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CatchUpUiState())
 
     private suspend fun labelsFor(stored: StoredCatchUp): Map<String, ItemLabel> {

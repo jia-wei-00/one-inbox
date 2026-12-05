@@ -104,7 +104,8 @@ fun relativeTime(then: Long, now: Long): String {
 fun catchUpSubtitle(latest: StoredCatchUp?, now: Long): String {
     if (latest == null) return "Summarize your unread messages"
     val apps = if (latest.appCount == 1) "app" else "apps"
-    return "${latest.unreadCount} unread · ${latest.appCount} $apps · ${relativeTime(latest.generatedAt, now)}"
+    return "${latest.unreadCount} unread · ${latest.appCount} $apps · ${relativeTime(latest.generatedAt, now)} · " +
+        latest.providerName
 }
 
 /** "**{title}** {summary}": the title in bold, else the app name, else the summary alone. */
@@ -120,10 +121,10 @@ fun itemText(label: ItemLabel?, summary: String): AnnotatedString = buildAnnotat
 enum class CatchUpMessageKind { NoKey, NothingUnread, Refused, Failed }
 
 /** Which kind of card a [CatchUpUiState.message] gets; anything unrecognised is a failure text. */
-fun messageKind(message: String): CatchUpMessageKind = when (message) {
-    MSG_NO_API_KEY -> CatchUpMessageKind.NoKey
-    MSG_NO_UNREAD -> CatchUpMessageKind.NothingUnread
-    MSG_REFUSED -> CatchUpMessageKind.Refused
+fun messageKind(message: String): CatchUpMessageKind = when {
+    message == MSG_NO_API_KEY -> CatchUpMessageKind.NoKey
+    message == MSG_NO_UNREAD -> CatchUpMessageKind.NothingUnread
+    isRefusedMessage(message) -> CatchUpMessageKind.Refused
     else -> CatchUpMessageKind.Failed
 }
 
@@ -172,7 +173,7 @@ fun CatchUpContent(
                     ))
                 }
             }
-            if (latest == null) item(key = "intro") { IntroCard() }
+            if (latest == null) item(key = "intro") { IntroCard(state.providerName) }
             val c = latest?.catchUp ?: return@LazyColumn
             if (c.needsReply.isNotEmpty()) {
                 item(key = "needs") {
@@ -263,7 +264,7 @@ private fun Hero(latest: StoredCatchUp?, newSince: Int, now: Long) {
 
 /** Before the first summary: what catch-up does, and that nothing is sent until Summarize. */
 @Composable
-private fun IntroCard() {
+private fun IntroCard(providerName: String) {
     val colors = MaterialTheme.colorScheme
     SectionCard(
         containerColor = colors.surfaceContainerHigh,
@@ -286,15 +287,16 @@ private fun IntroCard() {
             Column(Modifier.weight(1f)) {
                 Text(INTRO_TITLE, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
-                Text(INTRO_BODY, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                Text(introBody(providerName), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             }
         }
     }
 }
 
 const val INTRO_TITLE = "How catch-up works"
-const val INTRO_BODY = "Claude reads your unread chats and sorts them into Needs your reply, Worth knowing and " +
-    "Low priority. Nothing is sent until you tap Summarize."
+fun introBody(providerName: String): String =
+    "$providerName reads your unread chats and sorts them into Needs your reply, Worth knowing and " +
+        "Low priority. Nothing is sent until you tap Summarize."
 
 @Composable
 private fun MessageCard(message: String, onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
