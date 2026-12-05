@@ -2,6 +2,7 @@ package one.inbox.feature.onboarding
 
 import android.content.res.Configuration.UI_MODE_NIGHT_YES
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +46,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import one.inbox.ui.theme.doneGreen
 import one.inbox.ui.theme.OneInboxTheme
+import one.inbox.ui.components.OneInboxButton
 import one.inbox.ui.components.OneInboxOutlinedButton
 
 enum class OnboardingStep { Access, Battery, Autostart, Recents }
@@ -64,9 +66,9 @@ data class OnboardingSteps(
 const val RESTRICTED_SETTINGS_HINT = "Greyed out? Open App info → ⋮ → Allow restricted settings, then try again."
 
 /**
- * The first-run checklist: a hero, one card per step (numbered circle, status line, the owner's
- * checkbox where the system can't tell, a tonal "Open") and a pinned "Done", enabled once
- * notification access is granted.
+ * The first-run checklist: a title, one row per step (numbered circle or check, status line, the
+ * owner's checkbox where the system can't tell, an outlined "Open") and a pinned "Done", enabled
+ * once notification access is granted.
  */
 @Composable
 fun OnboardingContent(
@@ -88,10 +90,10 @@ fun OnboardingContent(
                 // Outside the scroll, so cards clip below the (edge-to-edge) status bar.
                 .statusBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(top = 16.dp, bottom = 16.dp),
         ) {
             Hero()
+            HorizontalDivider(color = colors.outlineVariant)
             StepCard(
                 number = 1,
                 title = "Notification access",
@@ -100,6 +102,7 @@ fun OnboardingContent(
                 note = RESTRICTED_SETTINGS_HINT.takeUnless { steps.access },
                 onOpen = { onOpen(OnboardingStep.Access) },
             )
+            HorizontalDivider(Modifier.padding(start = StepTextInset), color = colors.outlineVariant)
             StepCard(
                 number = 2,
                 title = "Battery: No restrictions",
@@ -110,6 +113,7 @@ fun OnboardingContent(
                 onChecked = { onToggle(OnboardingStep.Battery, it) },
                 onOpen = { onOpen(OnboardingStep.Battery) },
             )
+            HorizontalDivider(Modifier.padding(start = StepTextInset), color = colors.outlineVariant)
             StepCard(
                 number = 3,
                 title = "Autostart",
@@ -119,6 +123,7 @@ fun OnboardingContent(
                 onChecked = { onToggle(OnboardingStep.Autostart, it) },
                 onOpen = { onOpen(OnboardingStep.Autostart) },
             )
+            HorizontalDivider(Modifier.padding(start = StepTextInset), color = colors.outlineVariant)
             // Recents has no settings screen to open: it's a long-press in the task switcher.
             StepCard(
                 number = 4,
@@ -136,16 +141,16 @@ fun OnboardingContent(
 @Composable
 private fun Hero() {
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
         Text(
-            "Set up One Inbox",
+            "Set up",
             Modifier.semantics { heading() },
-            style = MaterialTheme.typography.headlineLarge,
+            style = MaterialTheme.typography.titleLarge,
             color = colors.onBackground,
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            "4 quick steps so no message slips through",
+            "One Inbox needs these to read your chat notifications.",
             style = MaterialTheme.typography.bodyMedium,
             color = colors.onSurfaceVariant,
         )
@@ -164,68 +169,60 @@ private fun StepCard(
     onChecked: (Boolean) -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = colors.surfaceContainerHigh,
-        contentColor = colors.onSurface,
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                StepCircle(number, done)
-                Spacer(Modifier.width(StepTextGap))
-                Column(Modifier.weight(1f).padding(top = 2.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(2.dp))
-                    if (done) {
-                        Text(
-                            "Done ✓",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colors.doneGreen,
-                        )
-                    } else {
-                        Text(hint, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                    }
-                    if (note != null) {
-                        Spacer(Modifier.height(6.dp))
-                        Text(note, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Row(verticalAlignment = Alignment.Top) {
+            StepCircle(number, done)
+            Spacer(Modifier.width(StepTextGap))
+            Column(Modifier.weight(1f).padding(top = 2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
+                Spacer(Modifier.height(2.dp))
+                if (done) {
+                    Text(
+                        "Completed",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.doneGreen,
+                    )
+                } else {
+                    Text(hint, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                }
+                if (note != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(note, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 }
             }
-            if (checked != null || onOpen != null) {
-                Row(
-                    // Lines up with the title, past the circle.
-                    Modifier.fillMaxWidth().padding(start = StepCircleSize + StepTextGap - 12.dp, top = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (checked != null) {
-                        Row(
-                            Modifier
-                                .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .toggleable(value = checked, role = Role.Checkbox, onValueChange = onChecked)
-                                .semantics { contentDescription = "$title done" }
-                                .padding(start = 12.dp, end = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(checked = checked, onCheckedChange = null)
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                "I've done this",
-                                style = MaterialTheme.typography.labelLarge,
-                                modifier = Modifier.clearAndSetSemantics {},
-                            )
-                        }
+        }
+        if (checked != null || onOpen != null) {
+            Row(
+                // Lines up with the title, past the circle.
+                Modifier.fillMaxWidth().padding(start = StepCircleSize + StepTextGap - 12.dp, top = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (checked != null) {
+                    Row(
+                        Modifier
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onChecked)
+                            .semantics { contentDescription = "$title done" }
+                            .padding(start = 12.dp, end = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = checked, onCheckedChange = null)
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            "I've done this",
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.clearAndSetSemantics {},
+                        )
                     }
-                    Spacer(Modifier.weight(1f))
-                    if (onOpen != null) {
-                        OneInboxOutlinedButton(
-                            onClick = onOpen,
-                            modifier = Modifier.semantics { contentDescription = "Open $title" },
-                        ) {
-                            Text("Open", fontWeight = FontWeight.Bold)
-                        }
+                }
+                Spacer(Modifier.weight(1f))
+                if (onOpen != null) {
+                    OneInboxOutlinedButton(
+                        onClick = onOpen,
+                        modifier = Modifier.semantics { contentDescription = "Open $title" },
+                    ) {
+                        Text("Open", fontWeight = FontWeight.Medium)
                     }
                 }
             }
@@ -233,7 +230,7 @@ private fun StepCard(
     }
 }
 
-/** The step number on a tonal circle, or a green ✓ once the step is done. */
+/** The step number in an outlined circle, or a filled green check once the step is done. */
 @Composable
 private fun StepCircle(number: Int, done: Boolean) {
     val colors = MaterialTheme.colorScheme
@@ -241,18 +238,20 @@ private fun StepCircle(number: Int, done: Boolean) {
         Modifier
             .size(StepCircleSize)
             .clip(CircleShape)
-            .background(if (done) colors.doneGreen.copy(alpha = 0.18f) else colors.primaryContainer)
+            .then(
+                if (done) Modifier.background(colors.doneGreen)
+                else Modifier.border(1.dp, colors.outline, CircleShape),
+            )
             .clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
         if (done) {
-            Icon(Icons.Rounded.Check, contentDescription = null, tint = colors.doneGreen, modifier = Modifier.size(22.dp))
+            Icon(Icons.Rounded.Check, contentDescription = null, tint = colors.surface, modifier = Modifier.size(18.dp))
         } else {
             Text(
                 number.toString(),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = colors.onPrimaryContainer,
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.onSurfaceVariant,
             )
         }
     }
@@ -261,22 +260,28 @@ private fun StepCircle(number: Int, done: Boolean) {
 @Composable
 private fun DoneBar(enabled: Boolean, onDone: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.background) {
-        Button(
-            onClick = onDone,
-            enabled = enabled,
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-                .heightIn(min = 56.dp),
-        ) {
-            Text("Done", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Column {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            OneInboxButton(
+                onClick = onDone,
+                enabled = enabled,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .heightIn(min = 48.dp),
+            ) {
+                Text("Done", style = MaterialTheme.typography.titleSmall)
+            }
         }
     }
 }
 
-private val StepCircleSize = 36.dp
+private val StepCircleSize = 28.dp
 private val StepTextGap = 14.dp
+
+/** Where the hairlines between steps start: under the step titles. */
+private val StepTextInset = 16.dp + StepCircleSize + StepTextGap
 
 @Preview(uiMode = UI_MODE_NIGHT_YES, widthDp = 360, heightDp = 780)
 @Composable

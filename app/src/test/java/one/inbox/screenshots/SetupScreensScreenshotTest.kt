@@ -75,7 +75,7 @@ class SetupScreensScreenshotTest {
     @Test
     fun onboarding_partial() = captureOnboarding("onboarding_partial", FRESH.copy(access = true, batteryOk = true))
 
-    /** Light scheme: the "Done ✓" green and the tonal "Open" use their light counterparts. */
+    /** Light scheme: the done green and the outlined "Open" use their light counterparts. */
     @Test
     fun onboarding_partialLight() = captureOnboarding(
         "onboarding_partialLight",
@@ -86,7 +86,7 @@ class SetupScreensScreenshotTest {
     @Test
     fun onboardingHeroIsAHeading() {
         compose.setContent { onboarding(FRESH) }
-        compose.onNode(hasText("Set up One Inbox") and isHeading()).assertExists()
+        compose.onNode(hasText("Set up") and isHeading()).assertExists()
     }
 
     @Test
@@ -115,8 +115,9 @@ class SetupScreensScreenshotTest {
     @Test
     fun heroCopy() {
         compose.setContent { onboarding(FRESH) }
-        compose.onNodeWithText("Set up One Inbox").assertExists()
-        compose.onNodeWithText("4 quick steps so no message slips through").assertExists()
+        compose.onNodeWithText("Set up").assertExists()
+        compose.onNodeWithText("One Inbox needs these to read your chat notifications.").assertExists()
+        compose.onNodeWithText("4 quick steps so no message slips through").assertDoesNotExist()
     }
 
     @Test
@@ -150,7 +151,8 @@ class SetupScreensScreenshotTest {
     @Test
     fun statusLinesShowDoneOrHint() {
         compose.setContent { onboarding(FRESH.copy(access = true, batteryConfirmed = true)) }
-        compose.onAllNodesWithText("Done ✓").assertCountEquals(2)
+        compose.onAllNodesWithText("Completed").assertCountEquals(2)
+        compose.onNodeWithText("✓", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Enable it, then tick the box").assertExists()
     }
 
