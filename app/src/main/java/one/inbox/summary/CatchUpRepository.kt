@@ -22,6 +22,7 @@ import one.inbox.data.db.ConversationEntity
 import one.inbox.data.db.MessageEntity
 import one.inbox.data.settings.ApiKeyStore
 import one.inbox.data.settings.SettingsStore
+import one.inbox.summary.provider.Providers
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -90,7 +91,7 @@ class CatchUpRepository @Inject constructor(
 
     /** Summarizes unread messages. Never marks anything read; failures keep the previous summary. */
     suspend fun run(): CatchUpOutcome {
-        val apiKey = withContext(Dispatchers.IO) { apiKeyStore.get() }
+        val apiKey = withContext(Dispatchers.IO) { apiKeyStore.get(Providers.DEFAULT_ID) }
         if (apiKey.isNullOrBlank()) return CatchUpOutcome.NoApiKey
         val unread = inbox.unread()
         if (unread.isEmpty()) return CatchUpOutcome.NoUnread

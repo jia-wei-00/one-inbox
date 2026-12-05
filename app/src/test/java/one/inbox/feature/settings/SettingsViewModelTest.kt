@@ -48,9 +48,9 @@ class SettingsViewModelTest {
     }
     private var failing = false
     private val keys = object : ApiKeyStore {
-        override suspend fun get(): String? = null
-        override suspend fun set(key: String) { if (failing) throw IllegalStateException("keystore") }
-        override suspend fun clear() { if (failing) throw IllegalStateException("keystore") }
+        override suspend fun get(providerId: String): String? = null
+        override suspend fun set(providerId: String, key: String) { if (failing) throw IllegalStateException("keystore") }
+        override suspend fun clear(providerId: String) { if (failing) throw IllegalStateException("keystore") }
     }
 
     private lateinit var db: AppDatabase

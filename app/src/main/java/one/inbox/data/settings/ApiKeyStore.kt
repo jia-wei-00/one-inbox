@@ -17,22 +17,31 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import one.inbox.summary.provider.Providers
 import javax.inject.Inject
 
+/** One API key per provider id (see [one.inbox.summary.provider.Providers]). */
 interface ApiKeyStore {
-    suspend fun get(): String?
-    suspend fun set(key: String)
-    suspend fun clear()
+    suspend fun get(providerId: String): String?
+    suspend fun set(providerId: String, key: String)
+    suspend fun clear(providerId: String)
 }
 
-/** Claude API key encrypted with an AES/GCM key held in AndroidKeyStore; DataStore keeps base64(iv + ciphertext). */
+/**
+ * The DataStore entry for a provider's key. Claude keeps the entry it had before providers
+ * existed, so an installed app's key carries over.
+ */
+internal fun apiKeyPrefName(providerId: String): String =
+    if (providerId == Providers.DEFAULT_ID) "api_key_enc" else "api_key_enc_$providerId"
+
+/** API keys encrypted with an AES/GCM key held in AndroidKeyStore; DataStore keeps base64(iv + ciphertext). */
 class KeystoreApiKeyStore @Inject constructor(
     private val dataStore: DataStore<Preferences>,
 ) : ApiKeyStore {
-    private val prefKey = stringPreferencesKey("api_key_enc")
+    private fun prefKey(providerId: String) = stringPreferencesKey(apiKeyPrefName(providerId))
 
-    override suspend fun get(): String? {
-        val stored = dataStore.data.first()[prefKey] ?: return null
+    override suspend fun get(providerId: String): String? {
+        val stored = dataStore.data.first()[prefKey(providerId)] ?: return null
         return try {
             val bytes = Base64.decode(stored, Base64.NO_WRAP)
             val iv = bytes.copyOfRange(0, IV_BYTES)
@@ -44,15 +53,15 @@ class KeystoreApiKeyStore @Inject constructor(
         }
     }
 
-    override suspend fun set(key: String) {
+    override suspend fun set(providerId: String, key: String) {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, secretKey())
         val encrypted = cipher.iv + cipher.doFinal(key.toByteArray(Charsets.UTF_8))
-        dataStore.edit { it[prefKey] = Base64.encodeToString(encrypted, Base64.NO_WRAP) }
+        dataStore.edit { it[prefKey(providerId)] = Base64.encodeToString(encrypted, Base64.NO_WRAP) }
     }
 
-    override suspend fun clear() {
-        dataStore.edit { it.remove(prefKey) }
+    override suspend fun clear(providerId: String) {
+        dataStore.edit { it.remove(prefKey(providerId)) }
     }
 
     private fun secretKey(): SecretKey {

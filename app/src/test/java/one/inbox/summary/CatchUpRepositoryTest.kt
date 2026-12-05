@@ -27,10 +27,11 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.File
 
-private class FakeKeyStore(var key: String?) : ApiKeyStore {
-    override suspend fun get() = key
-    override suspend fun set(key: String) { this.key = key }
-    override suspend fun clear() { key = null }
+private class FakeKeyStore(key: String?, providerId: String = "anthropic") : ApiKeyStore {
+    val keys = mutableMapOf<String, String>().apply { if (key != null) put(providerId, key) }
+    override suspend fun get(providerId: String) = keys[providerId]
+    override suspend fun set(providerId: String, key: String) { keys[providerId] = key }
+    override suspend fun clear(providerId: String) { keys.remove(providerId) }
 }
 
 private class FakeSummarizer(var result: SummarizeResult) : Summarizer {

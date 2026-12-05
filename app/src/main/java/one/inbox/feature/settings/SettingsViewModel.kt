@@ -21,6 +21,7 @@ import one.inbox.data.InboxCleaner
 import one.inbox.data.InboxRepository
 import one.inbox.data.settings.ApiKeyStore
 import one.inbox.data.settings.SettingsStore
+import one.inbox.summary.provider.Providers
 import javax.inject.Inject
 
 data class AppToggle(val packageName: String, val label: String, val allowed: Boolean)
@@ -95,7 +96,7 @@ class SettingsViewModel @Inject constructor(
         if (key.isEmpty()) return
         viewModelScope.launch {
             keyMessage.value = try {
-                withContext(Dispatchers.IO) { apiKeys.set(key) }
+                withContext(Dispatchers.IO) { apiKeys.set(Providers.DEFAULT_ID, key) }
                 hasKey.value = true
                 onSaved()
                 MSG_KEY_SAVED
@@ -110,7 +111,7 @@ class SettingsViewModel @Inject constructor(
     fun clearKey() {
         viewModelScope.launch {
             try {
-                withContext(Dispatchers.IO) { apiKeys.clear() }
+                withContext(Dispatchers.IO) { apiKeys.clear(Providers.DEFAULT_ID) }
                 hasKey.value = false
                 keyMessage.value = null
             } catch (e: CancellationException) {
@@ -160,7 +161,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     private suspend fun readKey(): String? = try {
-        withContext(Dispatchers.IO) { apiKeys.get() }
+        withContext(Dispatchers.IO) { apiKeys.get(Providers.DEFAULT_ID) }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
