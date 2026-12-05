@@ -4,7 +4,11 @@ import android.content.res.Configuration.UI_MODE_NIGHT_YES
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,58 +24,77 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
-import androidx.compose.ui.semantics.role
-import one.inbox.data.AUTO_DELETE_CHOICES
-import one.inbox.ui.components.OneInboxOutlinedButton
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import one.inbox.data.AUTO_DELETE_CHOICES
+import one.inbox.summary.provider.ProviderFormat
+import one.inbox.summary.provider.Providers
 import one.inbox.ui.components.AppTile
-import one.inbox.ui.components.SectionCard
-import one.inbox.ui.theme.doneGreen
+import one.inbox.ui.components.OneInboxButton
+import one.inbox.ui.components.OneInboxOutlinedButton
+import one.inbox.ui.components.SectionLabel
 import one.inbox.ui.theme.OneInboxTheme
+import one.inbox.ui.theme.doneGreen
+
+private val Gutter = 16.dp
 
 /**
- * Settings in four cards: the Claude API key (masked; the saved key is never shown), which apps
- * to capture, inbox cleanup, and re-running setup.
+ * Settings as one grouped list: Summaries (provider, key, model, URL; the saved key is never
+ * shown), the apps to capture, inbox cleanup, and re-running setup.
  */
 @Composable
 fun SettingsContent(
@@ -86,6 +109,11 @@ fun SettingsContent(
     onClearReadChats: () -> Unit = {},
     onConfirmAutoDelete: () -> Unit = {},
     onCancelAutoDelete: () -> Unit = {},
+    onSelectProvider: (String) -> Unit = {},
+    onSaveModel: (String) -> Unit = {},
+    onSaveBaseUrl: (String) -> Unit = {},
+    onSetCustomFormat: (ProviderFormat) -> Unit = {},
+    onLoadModels: () -> Unit = {},
 ) {
     // App icons are cached app-wide, per package and at display size, by AppInfoProvider.
     val iconOf = icon
@@ -97,17 +125,34 @@ fun SettingsContent(
         topBar = { SettingsTopBar(onBack) },
     ) { padding ->
         LazyColumn(
-            // imePadding: the key field stays above the keyboard (the activity is edge-to-edge).
+            // imePadding: the fields stay above the keyboard (the activity is edge-to-edge).
             Modifier.padding(padding).fillMaxSize().imePadding(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(bottom = 16.dp),
         ) {
-            item(key = "key") { ApiKeyCard(state, onSaveKey, onClearKey) }
-            item(key = "apps") { AppsCard(state.apps, iconOf, onSetAllowed) }
-            item(key = "cleanup") {
-                CleanupCard(state, onSetAutoDeleteDays, onClearReadChats, onConfirmAutoDelete, onCancelAutoDelete)
+            item(key = "summaries") {
+                Section("Summaries") {
+                    SummariesSection(
+                        state, onSaveKey, onClearKey, onSelectProvider, onSaveModel, onSaveBaseUrl,
+                        onSetCustomFormat, onLoadModels,
+                    )
+                }
             }
-            item(key = "setup") { SetupCard(onRunSetup, Modifier.navigationBarsPadding()) }
+            item(key = "apps") {
+                Section("Apps") {
+                    state.apps.forEachIndexed { i, app ->
+                        AppRow(app, iconOf(app.packageName), onSetAllowed)
+                        if (i < state.apps.lastIndex) Hairline(Modifier.padding(start = Gutter + 40.dp + 12.dp))
+                    }
+                }
+            }
+            item(key = "cleanup") {
+                Section("Cleanup") {
+                    CleanupSection(state, onSetAutoDeleteDays, onClearReadChats, onConfirmAutoDelete, onCancelAutoDelete)
+                }
+            }
+            item(key = "setup") {
+                Section("Setup", Modifier.navigationBarsPadding()) { SetupRow(onRunSetup) }
+            }
         }
     }
 }
@@ -115,27 +160,156 @@ fun SettingsContent(
 @Composable
 private fun SettingsTopBar(onBack: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().background(colors.background).statusBarsPadding()) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 4.dp, end = Gutter),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+            }
+            Spacer(Modifier.width(4.dp))
+            Text(
+                "Settings",
+                Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleLarge,
+                color = colors.onBackground,
+            )
+        }
+        Hairline()
+    }
+}
+
+/** A labelled group of rows; the label is a heading for TalkBack. */
+@Composable
+private fun Section(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxWidth().padding(top = 20.dp)) {
+        SectionLabel(title, Modifier.padding(start = Gutter, end = Gutter, bottom = 4.dp))
+        content()
+    }
+}
+
+@Composable
+private fun Hairline(modifier: Modifier = Modifier) {
+    HorizontalDivider(modifier, color = MaterialTheme.colorScheme.outlineVariant)
+}
+
+@Composable
+private fun SummariesSection(
+    state: SettingsUiState,
+    onSaveKey: (String, () -> Unit) -> Unit,
+    onClearKey: () -> Unit,
+    onSelectProvider: (String) -> Unit,
+    onSaveModel: (String) -> Unit,
+    onSaveBaseUrl: (String) -> Unit,
+    onSetCustomFormat: (ProviderFormat) -> Unit,
+    onLoadModels: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val provider = state.provider
+    var choosing by remember { mutableStateOf(false) }
+
     Row(
-        Modifier.fillMaxWidth().background(colors.background).statusBarsPadding()
-            .padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(role = Role.Button) { choosing = true }
+            .padding(horizontal = Gutter),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-        }
-        Spacer(Modifier.width(4.dp))
+        Text("Provider", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
         Text(
-            "Settings",
-            Modifier.semantics { heading() },
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = colors.onBackground,
+            provider.displayName,
+            style = MaterialTheme.typography.bodyLarge,
+            color = colors.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = colors.onSurfaceVariant)
+    }
+    Hairline(Modifier.padding(start = Gutter))
+
+    Column(Modifier.padding(start = Gutter, end = Gutter, top = 12.dp)) {
+        if (provider.id == Providers.CUSTOM_ID) {
+            FormatChoice(provider.format, onSetCustomFormat)
+            Spacer(Modifier.height(12.dp))
+        }
+        // Keyed by provider: switching never carries a half-typed key to another provider.
+        androidx.compose.runtime.key(provider.id) { ApiKeyField(state, onSaveKey, onClearKey) }
+        Spacer(Modifier.height(12.dp))
+        ModelField(state, onSaveModel, onLoadModels)
+        Spacer(Modifier.height(12.dp))
+        SettingField(
+            label = "Base URL",
+            value = provider.baseUrl,
+            resetKey = provider.id,
+            onSave = onSaveBaseUrl,
+            keyboardType = KeyboardType.Uri,
+            error = state.urlError,
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "Only sent to ${provider.displayName} when you tap Summarize",
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant,
+        )
+    }
+
+    if (choosing) {
+        ProviderDialog(
+            selected = provider.id,
+            state = state,
+            onSelect = {
+                choosing = false
+                onSelectProvider(it)
+            },
+            onDismiss = { choosing = false },
         )
     }
 }
 
 @Composable
-private fun ApiKeyCard(
+private fun ProviderDialog(selected: String, state: SettingsUiState, onSelect: (String) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Provider") },
+        text = {
+            Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
+                state.providers.forEach { preset ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .selectable(selected = preset.id == selected, role = Role.RadioButton) { onSelect(preset.id) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = preset.id == selected, onClick = null)
+                        Spacer(Modifier.width(12.dp))
+                        Text(preset.name, style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun FormatChoice(format: ProviderFormat, onSetCustomFormat: (ProviderFormat) -> Unit) {
+    val options = listOf(ProviderFormat.Anthropic to "Anthropic", ProviderFormat.OpenAi to "OpenAI-compatible")
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        options.forEachIndexed { i, (value, label) ->
+            SegmentedButton(
+                selected = format == value,
+                onClick = { onSetCustomFormat(value) },
+                shape = SegmentedButtonDefaults.itemShape(i, options.size, MaterialTheme.shapes.medium),
+            ) { Text(label, maxLines = 1) }
+        }
+    }
+}
+
+@Composable
+private fun ApiKeyField(
     state: SettingsUiState,
     onSaveKey: (String, () -> Unit) -> Unit,
     onClearKey: () -> Unit,
@@ -143,81 +317,145 @@ private fun ApiKeyCard(
     val colors = MaterialTheme.colorScheme
     // Not rememberSaveable: the typed key must never land in the saved-instance bundle.
     var draft by remember { mutableStateOf("") }
-    SectionCard(
-        containerColor = colors.surfaceContainerHigh,
-        contentColor = colors.onSurface,
+    OutlinedTextField(
+        value = draft,
+        onValueChange = { draft = it },
+        label = { Text(if (state.hasKey) "Replace key" else "API key") },
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         modifier = Modifier.fillMaxWidth(),
-        title = "Claude API key",
-    ) {
-        OutlinedTextField(
-            value = draft,
-            onValueChange = { draft = it },
-            label = { Text(if (state.hasKey) "Replace key" else "API key") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(
-                enabled = draft.isNotBlank(),
-                // The draft is cleared only once the key is actually stored.
-                onClick = { onSaveKey(draft) { draft = "" } },
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) { Text("Save", fontWeight = FontWeight.Bold) }
-            // Destructive and secondary: error-colored text, never the most prominent action.
-            TextButton(
-                enabled = state.hasKey,
-                onClick = onClearKey,
-                modifier = Modifier.heightIn(min = 48.dp),
-                colors = ButtonDefaults.textButtonColors(contentColor = colors.error),
-            ) { Text("Clear", fontWeight = FontWeight.Bold) }
-        }
+    )
+    Spacer(Modifier.height(8.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        OneInboxButton(
+            enabled = draft.isNotBlank(),
+            // The draft is cleared only once the key is actually stored.
+            onClick = { onSaveKey(draft) { draft = "" } },
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) { Text("Save", fontWeight = FontWeight.Medium) }
+        // Destructive and secondary: error-colored text, never the most prominent action.
+        TextButton(
+            enabled = state.hasKey,
+            onClick = onClearKey,
+            modifier = Modifier.heightIn(min = 48.dp),
+            colors = ButtonDefaults.textButtonColors(contentColor = colors.error),
+        ) { Text("Clear", fontWeight = FontWeight.Medium) }
+        Spacer(Modifier.weight(1f))
         val status = state.keyMessage ?: if (state.hasKey) MSG_KEY_SAVED else null
         if (status != null) {
             val ok = status == MSG_KEY_SAVED
-            Spacer(Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    if (ok) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
-                    contentDescription = null,
-                    tint = if (ok) colors.doneGreen else colors.error,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    status,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (ok) colors.onSurface else colors.error,
-                )
-            }
+            Icon(
+                if (ok) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
+                contentDescription = null,
+                tint = if (ok) colors.doneGreen else colors.error,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                status,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (ok) colors.onSurface else colors.error,
+            )
         }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "Only sent to Claude when you tap Summarize",
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.onSurfaceVariant,
-        )
     }
 }
 
+/** The model field, with "Load models" and a menu of what the endpoint offers. */
 @Composable
-private fun AppsCard(
-    apps: List<AppToggle>,
-    iconOf: (String) -> ImageBitmap?,
-    onSetAllowed: (String, Boolean) -> Unit,
-) {
+private fun ModelField(state: SettingsUiState, onSaveModel: (String) -> Unit, onLoadModels: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    SectionCard(
-        containerColor = colors.surfaceContainerHigh,
-        contentColor = colors.onSurface,
-        modifier = Modifier.fillMaxWidth(),
-        title = "Apps to capture",
-    ) {
-        apps.forEach { app -> AppRow(app, iconOf(app.packageName), onSetAllowed) }
+    var menuOpen by remember { mutableStateOf(false) }
+    // A fresh list opens the menu: the owner just asked for it.
+    LaunchedEffect(state.models) { menuOpen = state.models.isNotEmpty() }
+    Box {
+        SettingField(
+            label = "Model",
+            value = state.provider.model,
+            resetKey = state.provider.id,
+            onSave = onSaveModel,
+            trailing = if (state.models.isEmpty()) null else {
+                {
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(Icons.Rounded.ArrowDropDown, contentDescription = "Choose model")
+                    }
+                }
+            },
+        )
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            state.models.forEach { id ->
+                DropdownMenuItem(
+                    text = { Text(id, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    onClick = {
+                        menuOpen = false
+                        onSaveModel(id)
+                    },
+                )
+            }
+        }
     }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = onLoadModels, enabled = !state.modelsLoading) {
+            Text("Load models", fontWeight = FontWeight.Medium)
+        }
+        if (state.modelsLoading) {
+            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = colors.onSurfaceVariant)
+        }
+        state.modelsMessage?.let {
+            Text(
+                it,
+                Modifier.padding(start = 4.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.error,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/**
+ * A single-line setting saved on Done or when the field loses focus. The draft resets when the
+ * saved [value] or [resetKey] (the provider) changes.
+ */
+@Composable
+private fun SettingField(
+    label: String,
+    value: String,
+    resetKey: String,
+    onSave: (String) -> Unit,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    error: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    var draft by remember(resetKey, value) { mutableStateOf(value) }
+    var lastSaved by remember(resetKey, value) { mutableStateOf(value) }
+    var focused by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    val save = {
+        if (draft != lastSaved) {
+            lastSaved = draft
+            onSave(draft)
+        }
+    }
+    OutlinedTextField(
+        value = draft,
+        onValueChange = { draft = it },
+        label = { Text(label) },
+        singleLine = true,
+        isError = error != null,
+        supportingText = error?.let { { Text(it) } },
+        trailingIcon = trailing,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done, autoCorrectEnabled = false),
+        keyboardActions = KeyboardActions(onDone = {
+            save()
+            focusManager.clearFocus()
+        }),
+        modifier = Modifier.fillMaxWidth().onFocusChanged {
+            if (focused && !it.isFocused) save()
+            focused = it.isFocused
+        },
+    )
 }
 
 /** The whole row toggles capture; the tile and switch are visuals only. */
@@ -228,9 +466,8 @@ private fun AppRow(app: AppToggle, icon: ImageBitmap?, onSetAllowed: (String, Bo
         Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .clip(RoundedCornerShape(14.dp))
             .toggleable(value = app.allowed, role = Role.Switch, onValueChange = toggle)
-            .padding(vertical = 4.dp),
+            .padding(horizontal = Gutter, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AppTile(
@@ -238,13 +475,13 @@ private fun AppRow(app: AppToggle, icon: ImageBitmap?, onSetAllowed: (String, Bo
             icon = icon,
             selected = false,
             unread = 0,
-            // Not a target of its own (the row is), so no 48dp touch box: it lines up with the card title.
+            // Not a target of its own (the row is), so no 48dp touch box.
             onClick = null,
             // The row speaks for the app; the tile's own "N unread" description doesn't apply here.
             modifier = Modifier.clearAndSetSemantics {},
             size = 40.dp,
         )
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(12.dp))
         Text(
             app.label,
             Modifier.weight(1f),
@@ -262,7 +499,7 @@ fun autoDeleteLabel(days: Int): String = if (days <= 0) "Off" else "$days days"
 /** Auto-delete period for read chats, plus a one-off "Clear read chats" behind a confirm dialog. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CleanupCard(
+private fun CleanupSection(
     state: SettingsUiState,
     onSetAutoDeleteDays: (Int) -> Unit,
     onClearReadChats: () -> Unit,
@@ -271,12 +508,7 @@ private fun CleanupCard(
 ) {
     val colors = MaterialTheme.colorScheme
     var confirming by remember { mutableStateOf(false) }
-    SectionCard(
-        containerColor = colors.surfaceContainerHigh,
-        contentColor = colors.onSurface,
-        modifier = Modifier.fillMaxWidth(),
-        title = "Cleanup",
-    ) {
+    Column(Modifier.padding(horizontal = Gutter, vertical = 8.dp)) {
         Text("Auto-delete read chats after", style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(8.dp))
         FlowRow(
@@ -284,9 +516,8 @@ private fun CleanupCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             AUTO_DELETE_CHOICES.forEach { days ->
-                val selected = state.autoDeleteDays == days
                 FilterChip(
-                    selected = selected,
+                    selected = state.autoDeleteDays == days,
                     onClick = { onSetAutoDeleteDays(days) },
                     label = { Text(autoDeleteLabel(days)) },
                     modifier = Modifier.semantics { role = Role.RadioButton },
@@ -303,11 +534,11 @@ private fun CleanupCard(
         OneInboxOutlinedButton(
             onClick = { confirming = true },
             enabled = state.readChats > 0,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         ) {
             Icon(Icons.Rounded.DeleteSweep, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Clear read chats (${state.readChats})", fontWeight = FontWeight.Bold)
+            Text("Clear read chats (${state.readChats})", fontWeight = FontWeight.Medium)
         }
         state.cleanupMessage?.let {
             Spacer(Modifier.height(8.dp))
@@ -351,37 +582,28 @@ private fun DeleteChatsDialog(title: String, text: String, onConfirm: () -> Unit
             TextButton(
                 onClick = onConfirm,
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) { Text("Delete", fontWeight = FontWeight.Bold) }
+            ) { Text("Delete", fontWeight = FontWeight.Medium) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
 
 @Composable
-private fun SetupCard(onRunSetup: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    SectionCard(
-        containerColor = colors.surfaceContainerHigh,
-        contentColor = colors.onSurface,
-        modifier = modifier.fillMaxWidth(),
-        title = "Setup",
+private fun SetupRow(onRunSetup: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(role = Role.Button, onClick = onRunSetup)
+            .padding(horizontal = Gutter),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .clickable(role = Role.Button, onClick = onRunSetup)
-                .padding(start = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Run setup again", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Icon(
-                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                tint = colors.onSurfaceVariant,
-            )
-        }
+        Text("Run setup again", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Icon(
+            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

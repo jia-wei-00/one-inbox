@@ -1,5 +1,13 @@
 package one.inbox.screenshots
 
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextReplacement
+import one.inbox.feature.settings.URL_ERROR
+import one.inbox.summary.provider.ProviderConfig
+import one.inbox.summary.provider.ProviderFormat
+import one.inbox.summary.provider.Providers
+import one.inbox.summary.provider.toConfig
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -193,7 +201,7 @@ class SetupScreensScreenshotTest {
         compose.setContent { settings(SettingsUiState()) }
         compose.onNodeWithText("API key").performTextInput("sk-ant-secret")
         // What is drawn and announced (EditableText) is masked; the raw value only lives in the field's input.
-        val field = compose.onNode(hasSetTextAction()).fetchSemanticsNode().config
+        val field = compose.onNode(hasSetTextAction() and hasText("API key")).fetchSemanticsNode().config
         assertTrue(SemanticsProperties.Password in field)
         assertEquals(13, field[SemanticsProperties.EditableText].text.length)
         assertFalse(field[SemanticsProperties.EditableText].text.contains("sk-ant"))
@@ -225,6 +233,83 @@ class SetupScreensScreenshotTest {
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Run setup again"))
         compose.onNodeWithText("Run setup again").performClick()
         assertEquals(listOf(1, 1), listOf(back, setup))
+    }
+
+    // --- Providers ------------------------------------------------------------------------------
+
+    @Test
+    fun settings_custom() = captureSettings(
+        "settings_custom",
+        SettingsUiState(
+            provider = ProviderConfig("custom", "llm.example.com", ProviderFormat.Anthropic, "https://llm.example.com", "my-model"),
+            urlError = URL_ERROR,
+            apps = SIX_APPS,
+        ),
+    )
+
+    @Test
+    fun settings_light() = captureSettings("settings_light", SettingsUiState(hasKey = true, apps = SIX_APPS), dark = false)
+
+    @Test
+    fun providerDialogListsAllPresets() {
+        val chosen = mutableListOf<String>()
+        compose.setContent { settings(SettingsUiState(), onSelectProvider = { chosen += it }) }
+        compose.onNodeWithText("Provider").performClick()
+        // The options are the selectable rows (the Provider row behind the dialog also says "Claude").
+        Providers.ALL.forEach { compose.onNode(hasText(it.name) and isSelectable()).assertExists() }
+        compose.onNode(hasText("DeepSeek") and isSelectable()).performClick()
+        assertEquals(listOf("deepseek"), chosen)
+        compose.onNodeWithText("Qwen (Alibaba)").assertDoesNotExist()
+    }
+
+    @Test
+    fun formatShownOnlyForCustom() {
+        val state = mutableStateOf(SettingsUiState())
+        val formats = mutableListOf<ProviderFormat>()
+        compose.setContent { settings(state.value, onSetCustomFormat = { formats += it }) }
+        compose.onNodeWithText("OpenAI-compatible").assertDoesNotExist()
+        state.value = SettingsUiState(provider = Providers.preset("custom").toConfig())
+        compose.onNodeWithText("Anthropic").performClick()
+        assertEquals(listOf(ProviderFormat.Anthropic), formats)
+        compose.onNodeWithText("OpenAI-compatible").assertExists()
+    }
+
+    @Test
+    fun noteNamesProvider() {
+        compose.setContent { settings(SettingsUiState(provider = Providers.preset("deepseek").toConfig())) }
+        compose.onNodeWithText("Only sent to DeepSeek when you tap Summarize").assertExists()
+    }
+
+    @Test
+    fun modelAndUrlSaveOnDone() {
+        val models = mutableListOf<String>()
+        val urls = mutableListOf<String>()
+        compose.setContent { settings(SettingsUiState(), onSaveModel = { models += it }, onSaveBaseUrl = { urls += it }) }
+        compose.onNode(hasSetTextAction() and hasText("Model")).performTextReplacement("claude-x")
+        compose.onNode(hasSetTextAction() and hasText("Model")).performImeAction()
+        compose.onNode(hasSetTextAction() and hasText("Base URL")).performTextReplacement("https://gw.example.com")
+        compose.onNode(hasSetTextAction() and hasText("Base URL")).performImeAction()
+        assertEquals(listOf("claude-x"), models)
+        assertEquals(listOf("https://gw.example.com"), urls)
+    }
+
+    @Test
+    fun loadModelsCallsBackAndPickingOneSavesIt() {
+        var loads = 0
+        val models = mutableListOf<String>()
+        val state = mutableStateOf(SettingsUiState(hasKey = true))
+        compose.setContent { settings(state.value, onLoadModels = { loads++ }, onSaveModel = { models += it }) }
+        compose.onNodeWithText("Load models").performScrollTo().performClick()
+        assertEquals(1, loads)
+        state.value = state.value.copy(models = listOf("model-a", "model-b"))
+        compose.onNodeWithText("model-b").performClick()
+        assertEquals(listOf("model-b"), models)
+    }
+
+    @Test
+    fun modelListErrorIsShown() {
+        compose.setContent { settings(SettingsUiState(modelsMessage = "Invalid API key")) }
+        compose.onNodeWithText("Invalid API key").assertExists()
     }
 
     // --- Cleanup --------------------------------------------------------------------------------
@@ -294,8 +379,8 @@ class SetupScreensScreenshotTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
     }
 
-    private fun captureSettings(name: String, state: SettingsUiState) {
-        compose.setContent { settings(state) }
+    private fun captureSettings(name: String, state: SettingsUiState, dark: Boolean = true) {
+        compose.setContent { settings(state, dark = dark) }
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
     }
@@ -323,7 +408,13 @@ class SetupScreensScreenshotTest {
         onClearReadChats: () -> Unit = {},
         onConfirmAutoDelete: () -> Unit = {},
         onCancelAutoDelete: () -> Unit = {},
-    ) = OneInboxTheme(darkTheme = true) {
+        onSelectProvider: (String) -> Unit = {},
+        onSaveModel: (String) -> Unit = {},
+        onSaveBaseUrl: (String) -> Unit = {},
+        onSetCustomFormat: (ProviderFormat) -> Unit = {},
+        onLoadModels: () -> Unit = {},
+        dark: Boolean = true,
+    ) = OneInboxTheme(darkTheme = dark) {
         SettingsContent(
             state = state,
             icon = ::iconFor,
@@ -336,6 +427,11 @@ class SetupScreensScreenshotTest {
             onClearReadChats = onClearReadChats,
             onConfirmAutoDelete = onConfirmAutoDelete,
             onCancelAutoDelete = onCancelAutoDelete,
+            onSelectProvider = onSelectProvider,
+            onSaveModel = onSaveModel,
+            onSaveBaseUrl = onSaveBaseUrl,
+            onSetCustomFormat = onSetCustomFormat,
+            onLoadModels = onLoadModels,
         )
     }
 

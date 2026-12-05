@@ -27,5 +27,10 @@ fun SettingsScreen(
         onClearReadChats = viewModel::clearReadChats,
         onConfirmAutoDelete = viewModel::confirmAutoDelete,
         onCancelAutoDelete = viewModel::cancelAutoDelete,
+        onSelectProvider = viewModel::selectProvider,
+        onSaveModel = viewModel::saveModel,
+        onSaveBaseUrl = viewModel::saveBaseUrl,
+        onSetCustomFormat = viewModel::setCustomFormat,
+        onLoadModels = viewModel::loadModels,
     )
 }
