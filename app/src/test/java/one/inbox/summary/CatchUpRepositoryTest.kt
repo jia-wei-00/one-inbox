@@ -12,6 +12,7 @@ import one.inbox.data.InboxRepository
 import one.inbox.data.db.AppDatabase
 import one.inbox.data.settings.ApiKeyStore
 import one.inbox.data.settings.SettingsStore
+import one.inbox.summary.provider.ProviderConfig
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -37,7 +38,7 @@ private class FakeKeyStore(key: String?, providerId: String = "anthropic") : Api
 private class FakeSummarizer(var result: SummarizeResult) : Summarizer {
     var calls = 0
     var lastPrompt: String? = null
-    override suspend fun summarize(prompt: String, apiKey: String): SummarizeResult {
+    override suspend fun summarize(prompt: String, config: ProviderConfig, apiKey: String): SummarizeResult {
         calls++
         lastPrompt = prompt
         return result

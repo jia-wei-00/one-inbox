@@ -27,6 +27,7 @@ import one.inbox.data.InboxRepository
 import one.inbox.data.db.AppDatabase
 import one.inbox.data.settings.ApiKeyStore
 import one.inbox.data.settings.SettingsStore
+import one.inbox.summary.provider.ProviderConfig
 import one.inbox.summary.CatchUpRepository
 import one.inbox.summary.SummarizeResult
 import one.inbox.summary.Summarizer
@@ -56,7 +57,7 @@ private class FakeKeyStore(key: String?, providerId: String = "anthropic") : Api
 
 private class GatedSummarizer(val gate: CompletableDeferred<Unit>, val json: String) : Summarizer {
     @Volatile var calls = 0
-    override suspend fun summarize(prompt: String, apiKey: String): SummarizeResult {
+    override suspend fun summarize(prompt: String, config: ProviderConfig, apiKey: String): SummarizeResult {
         calls++
         gate.await()
         return SummarizeResult.Json(json)

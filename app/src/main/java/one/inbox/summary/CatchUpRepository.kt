@@ -23,6 +23,7 @@ import one.inbox.data.db.MessageEntity
 import one.inbox.data.settings.ApiKeyStore
 import one.inbox.data.settings.SettingsStore
 import one.inbox.summary.provider.Providers
+import one.inbox.summary.provider.toConfig
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -105,7 +106,7 @@ class CatchUpRepository @Inject constructor(
         val input = buildSummaryInput(
             unread.map { toUnreadMessage(it, conversations) } + own.map { toUnreadMessage(it, conversations) },
         )
-        return when (val result = summarizer.summarize(input.prompt, apiKey)) {
+        return when (val result = summarizer.summarize(input.prompt, Providers.preset(Providers.DEFAULT_ID).toConfig(), apiKey)) {
             is SummarizeResult.Refused -> CatchUpOutcome.Refused
             is SummarizeResult.Failed -> CatchUpOutcome.Failed(result.message)
             is SummarizeResult.Json -> {

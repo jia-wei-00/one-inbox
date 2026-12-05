@@ -12,18 +12,19 @@ import com.anthropic.models.messages.OutputConfig
 import com.anthropic.models.messages.StopReason
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import one.inbox.summary.provider.ProviderConfig
 import java.io.IOException
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 
 class ClaudeSummarizer @Inject constructor() : Summarizer {
 
-    override suspend fun summarize(prompt: String, apiKey: String): SummarizeResult =
+    override suspend fun summarize(prompt: String, config: ProviderConfig, apiKey: String): SummarizeResult =
         withContext(Dispatchers.IO) {
             try {
                 val client = AnthropicOkHttpClient.builder().apiKey(apiKey).build()
                 try {
-                    val message = client.messages().create(buildParams(prompt))
+                    val message = client.messages().create(buildParams(prompt, config.model))
                     if (message.stopReason().orElse(null) == StopReason.REFUSAL) {
                         SummarizeResult.Refused
                     } else {
@@ -52,9 +53,9 @@ class ClaudeSummarizer @Inject constructor() : Summarizer {
             }
         }
 
-    private fun buildParams(prompt: String): MessageCreateParams =
+    private fun buildParams(prompt: String, model: String): MessageCreateParams =
         MessageCreateParams.builder()
-            .model("claude-opus-5-5")
+            .model(model)
             .maxTokens(16000L)
             .system(SYSTEM_PROMPT)
             .addUserMessage(prompt)
