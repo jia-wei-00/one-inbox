@@ -19,8 +19,9 @@ fun SettingsScreen(
         state = state,
         icon = icon,
         onBack = onBack,
-        onSaveKey = viewModel::saveKey,
-        onClearKey = viewModel::clearKey,
+        // The provider on screen when the button is tapped, not whichever is active when the save lands.
+        onSaveKey = { raw, onSaved -> viewModel.saveKey(state.provider.id, raw, onSaved) },
+        onClearKey = { viewModel.clearKey(state.provider.id) },
         onSetAllowed = viewModel::setAllowed,
         onRunSetup = onRunSetupAgain,
         onSetAutoDeleteDays = viewModel::setAutoDeleteDays,

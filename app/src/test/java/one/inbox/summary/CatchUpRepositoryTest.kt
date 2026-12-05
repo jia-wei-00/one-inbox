@@ -228,4 +228,30 @@ class CatchUpRepositoryTest {
         )
         assertEquals("Claude", r.latest.first()!!.providerName)
     }
+
+    @Test
+    fun unexpectedSummarizerErrorBecomesAFailedOutcome() = runTest {
+        seed()
+        val r = repo("k", object : Summarizer {
+            override suspend fun summarize(prompt: String, config: ProviderConfig, apiKey: String): SummarizeResult =
+                throw IllegalStateException("boom with k")
+        })
+        r.start()
+        val outcome = r.lastOutcome.first { it != null }
+        assertEquals(CatchUpOutcome.Failed(MSG_SUMMARY_FAILED), outcome)
+        assertFalse(r.running.first { !it })
+    }
+
+    @Test
+    fun customWithoutBaseUrlAsksForOne() = runTest {
+        seed()
+        val keys = FakeKeyStore("k", "custom")
+        val s = FakeSummarizer(SummarizeResult.Json(REPLY_JSON))
+        val r = repo(keys, s)
+        providers.setActive("custom")
+        assertEquals(CatchUpOutcome.Failed(MSG_ADD_BASE_URL), r.run())
+        providers.setBaseUrl("custom", "https://llm.example.com/v1")
+        assertEquals(CatchUpOutcome.Failed(MSG_ADD_MODEL), r.run())
+        assertEquals(0, s.calls)
+    }
 }

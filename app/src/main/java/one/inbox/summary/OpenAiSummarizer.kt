@@ -15,20 +15,22 @@ import one.inbox.summary.http.HttpResponse
 import one.inbox.summary.http.HttpTransport
 import one.inbox.summary.provider.ProviderConfig
 import java.io.IOException
+import java.net.SocketTimeoutException
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Any OpenAI-compatible `chat/completions` endpoint (OpenAI, DeepSeek, Qwen, Gemini, Kimi, Grok,
  * Mistral, OpenRouter, custom). Asks for JSON mode and spells out the shape in the system prompt;
- * a server that rejects JSON mode gets one retry without it.
+ * a 400 (often JSON mode being unsupported) gets one retry without it.
  */
 class OpenAiSummarizer @Inject constructor(private val transport: HttpTransport) : ProviderClient {
 
     override suspend fun summarize(prompt: String, config: ProviderConfig, apiKey: String): SummarizeResult =
         try {
             var response = post(config, apiKey, requestBody(prompt, config.model, jsonMode = true))
-            if (response.code == 400 && response.body.contains("response_format")) {
+            // Servers word a JSON-mode rejection differently; any 400 gets one plain retry.
+            if (response.code == 400) {
                 response = post(config, apiKey, requestBody(prompt, config.model, jsonMode = false))
             }
             if (response.code in 200..299) {
@@ -38,8 +40,12 @@ class OpenAiSummarizer @Inject constructor(private val transport: HttpTransport)
             }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: SocketTimeoutException) {
+            SummarizeResult.Failed(tookTooLong(config.displayName))
         } catch (e: IOException) {
             SummarizeResult.Failed(NO_CONNECTION)
+        } catch (e: Exception) {
+            SummarizeResult.Failed(requestFailed(config.displayName))
         }
 
     override suspend fun listModels(config: ProviderConfig, apiKey: String): ModelListResult =
@@ -54,8 +60,12 @@ class OpenAiSummarizer @Inject constructor(private val transport: HttpTransport)
             }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: SocketTimeoutException) {
+            ModelListResult.Failed(tookTooLong(config.displayName))
         } catch (e: IOException) {
             ModelListResult.Failed(NO_CONNECTION)
+        } catch (e: Exception) {
+            ModelListResult.Failed(requestFailed(config.displayName))
         }
 
     private suspend fun post(config: ProviderConfig, apiKey: String, body: String): HttpResponse =

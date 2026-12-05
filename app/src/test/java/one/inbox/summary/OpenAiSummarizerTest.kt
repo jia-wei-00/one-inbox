@@ -102,4 +102,30 @@ class OpenAiSummarizerTest {
         assertEquals("https://api.deepseek.com/models", t.requests.single().url)
         assertEquals("Bearer sk-2", t.requests.single().headers["Authorization"])
     }
+
+    @Test
+    fun unexpectedErrorsNeverEchoTheKey() = runTest {
+        val leak = IllegalArgumentException("Unexpected char 0x0a in header value: Bearer sk-secret")
+        val result = OpenAiSummarizer(FakeTransport(leak)).summarize("p", deepseek, "sk-secret")
+        assertTrue(result is SummarizeResult.Failed)
+        assertFalse((result as SummarizeResult.Failed).message.contains("sk-secret"))
+        val models = OpenAiSummarizer(FakeTransport(leak)).listModels(deepseek, "sk-secret")
+        assertFalse((models as ModelListResult.Failed).message.contains("sk-secret"))
+    }
+
+    @Test
+    fun timeoutNamesTheProvider() = runTest {
+        val result = OpenAiSummarizer(FakeTransport(java.net.SocketTimeoutException("read timed out"))).summarize("p", deepseek, "k")
+        assertEquals(SummarizeResult.Failed("DeepSeek took too long, try again"), result)
+    }
+
+    @Test
+    fun retriesWhenJsonModeIsRejectedInOtherWords() = runTest {
+        val t = FakeTransport(
+            HttpResponse(400, """{"error":{"message":"JSON mode is not supported for this model"}}"""),
+            completion(obj),
+        )
+        assertEquals(SummarizeResult.Json(obj), OpenAiSummarizer(t).summarize("p", deepseek, "k"))
+        assertEquals(2, t.requests.size)
+    }
 }

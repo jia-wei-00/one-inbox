@@ -1,5 +1,6 @@
 package one.inbox.screenshots
 
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextReplacement
@@ -286,13 +287,15 @@ class SetupScreensScreenshotTest {
     fun modelAndUrlSaveOnDone() {
         val models = mutableListOf<String>()
         val urls = mutableListOf<String>()
-        compose.setContent { settings(SettingsUiState(), onSaveModel = { models += it }, onSaveBaseUrl = { urls += it }) }
+        compose.setContent {
+            settings(SettingsUiState(), onSaveModel = { id, v -> models += "$id:$v" }, onSaveBaseUrl = { id, v -> urls += "$id:$v" })
+        }
         compose.onNode(hasSetTextAction() and hasText("Model")).performTextReplacement("claude-x")
         compose.onNode(hasSetTextAction() and hasText("Model")).performImeAction()
         compose.onNode(hasSetTextAction() and hasText("Base URL")).performTextReplacement("https://gw.example.com")
         compose.onNode(hasSetTextAction() and hasText("Base URL")).performImeAction()
-        assertEquals(listOf("claude-x"), models)
-        assertEquals(listOf("https://gw.example.com"), urls)
+        assertEquals(listOf("anthropic:claude-x"), models)
+        assertEquals(listOf("anthropic:https://gw.example.com"), urls)
     }
 
     @Test
@@ -300,7 +303,7 @@ class SetupScreensScreenshotTest {
         var loads = 0
         val models = mutableListOf<String>()
         val state = mutableStateOf(SettingsUiState(hasKey = true))
-        compose.setContent { settings(state.value, onLoadModels = { loads++ }, onSaveModel = { models += it }) }
+        compose.setContent { settings(state.value, onLoadModels = { loads++ }, onSaveModel = { _, v -> models += v }) }
         compose.onNodeWithText("Load models").performScrollTo().performClick()
         assertEquals(1, loads)
         state.value = state.value.copy(models = listOf("model-a", "model-b"))
@@ -411,8 +414,8 @@ class SetupScreensScreenshotTest {
         onConfirmAutoDelete: () -> Unit = {},
         onCancelAutoDelete: () -> Unit = {},
         onSelectProvider: (String) -> Unit = {},
-        onSaveModel: (String) -> Unit = {},
-        onSaveBaseUrl: (String) -> Unit = {},
+        onSaveModel: (String, String) -> Unit = { _, _ -> },
+        onSaveBaseUrl: (String, String) -> Unit = { _, _ -> },
         onSetCustomFormat: (ProviderFormat) -> Unit = {},
         onLoadModels: () -> Unit = {},
         dark: Boolean = true,
@@ -474,5 +477,29 @@ class SetupScreensScreenshotTest {
             AppToggle("com.tencent.mm", "WeChat", false),
             AppToggle(WHATSAPP, "WhatsApp", true),
         )
+    }
+
+    @Test
+    fun anUnsavedModelIsSavedForItsOwnProviderOnSwitch() {
+        val models = mutableListOf<String>()
+        val state = mutableStateOf(SettingsUiState())
+        compose.setContent { settings(state.value, onSaveModel = { id, v -> models += "$id:$v" }) }
+        compose.onNode(hasSetTextAction() and hasText("Model")).performTextReplacement("typed-model")
+        // Switched with the field still focused: no Done, no focus loss.
+        state.value = SettingsUiState(provider = Providers.preset("deepseek").toConfig())
+        compose.waitForIdle()
+        assertEquals(listOf("anthropic:typed-model"), models)
+    }
+
+    @Test
+    fun modelMenuDoesNotReopenAfterRotation() {
+        val restore = StateRestorationTester(compose)
+        restore.setContent { settings(SettingsUiState(hasKey = true, models = listOf("model-a", "model-b"))) }
+        compose.onNodeWithText("model-b").assertExists()
+        compose.onNodeWithText("model-a").performClick()
+        compose.onNodeWithText("model-b").assertDoesNotExist()
+        restore.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+        compose.onNodeWithText("model-b").assertDoesNotExist()
     }
 }

@@ -46,7 +46,7 @@ class AnthropicSummarizerTest {
         val result = AnthropicSummarizer(t).listModels(claude, "sk-ant")
         assertEquals(ModelListResult.Ok(listOf("claude-a", "claude-b")), result)
         val r = t.requests.single()
-        assertEquals("https://api.anthropic.com/v1/models", r.url)
+        assertEquals("https://api.anthropic.com/v1/models?limit=1000", r.url)
         assertEquals("sk-ant", r.headers["x-api-key"])
         assertEquals("2023-06-01", r.headers["anthropic-version"])
     }

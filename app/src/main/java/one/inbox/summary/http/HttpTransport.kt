@@ -20,9 +20,11 @@ class UrlConnectionTransport @Inject constructor() : HttpTransport {
             val connection = URL(url).openConnection() as HttpURLConnection
             try {
                 connection.requestMethod = method
+                // A redirect would carry the key to a host the owner never configured.
+                connection.instanceFollowRedirects = false
                 connection.connectTimeout = 20_000
-                // A large catch-up can take a minute or two to write.
-                connection.readTimeout = 120_000
+                // A large catch-up on a slow or reasoning model can take minutes to write.
+                connection.readTimeout = 300_000
                 headers.forEach { (k, v) -> connection.setRequestProperty(k, v) }
                 if (body != null) {
                     connection.doOutput = true

@@ -114,9 +114,9 @@ class SettingsViewModelTest {
     fun saveAndClearFailuresDoNotCrash() = runTest {
         val (vm, _) = vm()
         failing = true
-        vm.saveKey("sk-x")
+        vm.saveKey("anthropic", "sk-x")
         assertEquals(MSG_KEY_SAVE_FAILED, vm.state.first { it.keyMessage != null }.keyMessage)
-        vm.clearKey()
+        vm.clearKey("anthropic")
         assertEquals(MSG_KEY_SAVE_FAILED, vm.state.first().keyMessage)
     }
 
@@ -196,10 +196,10 @@ class SettingsViewModelTest {
         val (vm, _) = vm()
         vm.selectProvider("deepseek")
         vm.state.first { it.provider.id == "deepseek" }
-        vm.saveKey(" sk-ds ")
+        vm.saveKey("deepseek", " sk-ds ")
         vm.state.first { it.hasKey }
         assertEquals(mapOf("deepseek" to "sk-ds"), stored)
-        vm.clearKey()
+        vm.clearKey("deepseek")
         vm.state.first { !it.hasKey }
         assertTrue(stored.isEmpty())
     }
@@ -208,8 +208,8 @@ class SettingsViewModelTest {
     fun modelAndUrlEditsAreSavedForActiveProvider() = runTest {
         val (vm, _) = vm()
         vm.selectProvider("qwen")
-        vm.saveModel("qwen-max")
-        vm.saveBaseUrl("https://dashscope.aliyuncs.com/compatible-mode/v1/")
+        vm.saveModel("qwen", "qwen-max")
+        vm.saveBaseUrl("qwen", "https://dashscope.aliyuncs.com/compatible-mode/v1/")
         val s = vm.state.first { it.provider.model == "qwen-max" && it.provider.baseUrl.contains("//dashscope.") }
         assertEquals("https://dashscope.aliyuncs.com/compatible-mode/v1", s.provider.baseUrl)
         assertEquals(null, s.urlError)
@@ -218,7 +218,7 @@ class SettingsViewModelTest {
     @Test
     fun invalidUrlIsRejectedAndNotSaved() = runTest {
         val (vm, _) = vm()
-        vm.saveBaseUrl("http://x.example.com")
+        vm.saveBaseUrl("anthropic", "http://x.example.com")
         val s = vm.state.first { it.urlError != null }
         assertEquals(URL_ERROR, s.urlError)
         assertEquals("https://api.anthropic.com", s.provider.baseUrl)
@@ -278,5 +278,46 @@ class SettingsViewModelTest {
         val s = vm.state.first { it.provider.id == "mistral" }
         assertTrue(s.models.isEmpty())
         assertEquals(null, s.modelsMessage)
+    }
+
+    @Test
+    fun keyWithInvalidCharactersIsRejected() = runTest {
+        val (vm, _) = vm()
+        vm.saveKey("anthropic", "sk-abc\ndef")
+        assertEquals(MSG_KEY_INVALID, vm.state.first { it.keyMessage != null }.keyMessage)
+        vm.saveKey("anthropic", "sk-abc\u200Bdef")
+        assertTrue(stored.isEmpty())
+    }
+
+    @Test
+    fun savesTargetTheProviderShownNotTheActiveOne() = runTest {
+        val (vm, _) = vm()
+        vm.saveModel("deepseek", "ds-model")
+        assertEquals("ds-model", providers.config("deepseek").first { it.model == "ds-model" }.model)
+        assertEquals("claude-opus-5-5", providers.config("anthropic").first().model)
+    }
+
+    @Test
+    fun aModelListForAnotherProviderIsDropped() = runTest {
+        stored["anthropic"] = "k"
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val slow = object : ModelLister {
+            override suspend fun listModels(config: ProviderConfig, apiKey: String): ModelListResult {
+                gate.await()
+                return ModelListResult.Ok(listOf("claude-a"))
+            }
+        }
+        val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { File(tmp.root, "slow.preferences_pb") }
+        val store = SettingsStore(dataStore)
+        providers = ProviderSettings(dataStore)
+        val vm = SettingsViewModel(store, keys, appInfo, repo, InboxCleaner(repo, store), providers, slow)
+        vm.state.first { it.hasKey }
+        vm.loadModels()
+        vm.state.first { it.modelsLoading }
+        vm.selectProvider("mistral")
+        vm.state.first { it.provider.id == "mistral" }
+        gate.complete(Unit)
+        val s = vm.state.first { it.provider.id == "mistral" && !it.modelsLoading }
+        assertTrue(s.models.isEmpty())
     }
 }

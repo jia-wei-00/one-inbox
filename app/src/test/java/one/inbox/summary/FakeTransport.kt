@@ -2,9 +2,8 @@ package one.inbox.summary
 
 import one.inbox.summary.http.HttpResponse
 import one.inbox.summary.http.HttpTransport
-import java.io.IOException
 
-/** Records requests and replays queued responses; an [IOException] in the queue is thrown. */
+/** Records requests and replays queued responses; a Throwable in the queue is thrown. */
 class FakeTransport(vararg responses: Any) : HttpTransport {
     data class Request(val method: String, val url: String, val headers: Map<String, String>, val body: String?)
 
@@ -15,7 +14,7 @@ class FakeTransport(vararg responses: Any) : HttpTransport {
         requests += Request(method, url, headers, body)
         return when (val next = queue.removeFirst()) {
             is HttpResponse -> next
-            is IOException -> throw next
+            is Throwable -> throw next
             else -> error("unexpected $next")
         }
     }

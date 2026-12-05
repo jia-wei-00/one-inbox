@@ -14,6 +14,7 @@ import one.inbox.summary.http.HttpTransport
 import one.inbox.summary.provider.ProviderConfig
 import one.inbox.summary.provider.isOfficialAnthropic
 import java.io.IOException
+import java.net.SocketTimeoutException
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -47,13 +48,11 @@ class AnthropicSummarizer @Inject constructor(private val transport: HttpTranspo
             } catch (e: IOException) {
                 SummarizeResult.Failed(NO_CONNECTION)
             } catch (e: AnthropicServiceException) {
-                val code = e.statusCode()
-                SummarizeResult.Failed(
-                    if (code in KNOWN_STATUSES) httpErrorMessage(code, "", config.displayName)
-                    else e.message ?: httpErrorMessage(code, "", config.displayName),
-                )
+                // The server's own error message, trimmed; never the exception text.
+                SummarizeResult.Failed(httpErrorMessage(e.statusCode(), e.body().toString(), config.displayName))
             } catch (e: Exception) {
-                SummarizeResult.Failed(e.message ?: "${config.displayName} request failed")
+                // e.g. a key with a character headers can't carry: OkHttp's message quotes the x-api-key value.
+                SummarizeResult.Failed(requestFailed(config.displayName))
             }
         }
 
@@ -61,7 +60,7 @@ class AnthropicSummarizer @Inject constructor(private val transport: HttpTranspo
         try {
             val response = transport.execute(
                 "GET",
-                "${config.baseUrl}/v1/models",
+                "${config.baseUrl}/v1/models?limit=1000",
                 mapOf("x-api-key" to apiKey, "anthropic-version" to "2023-06-01"),
                 null,
             )
@@ -72,13 +71,13 @@ class AnthropicSummarizer @Inject constructor(private val transport: HttpTranspo
             }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: SocketTimeoutException) {
+            ModelListResult.Failed(tookTooLong(config.displayName))
         } catch (e: IOException) {
             ModelListResult.Failed(NO_CONNECTION)
+        } catch (e: Exception) {
+            ModelListResult.Failed(requestFailed(config.displayName))
         }
-
-    private companion object {
-        val KNOWN_STATUSES = setOf(401, 403, 404, 429)
-    }
 }
 
 /** The request for [config]: Claude's own API keeps schema output, low effort and server-side fallback. */

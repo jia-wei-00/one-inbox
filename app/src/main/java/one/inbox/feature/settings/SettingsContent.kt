@@ -58,7 +58,11 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -110,8 +114,8 @@ fun SettingsContent(
     onConfirmAutoDelete: () -> Unit = {},
     onCancelAutoDelete: () -> Unit = {},
     onSelectProvider: (String) -> Unit = {},
-    onSaveModel: (String) -> Unit = {},
-    onSaveBaseUrl: (String) -> Unit = {},
+    onSaveModel: (providerId: String, model: String) -> Unit = { _, _ -> },
+    onSaveBaseUrl: (providerId: String, url: String) -> Unit = { _, _ -> },
     onSetCustomFormat: (ProviderFormat) -> Unit = {},
     onLoadModels: () -> Unit = {},
 ) {
@@ -200,8 +204,8 @@ private fun SummariesSection(
     onSaveKey: (String, () -> Unit) -> Unit,
     onClearKey: () -> Unit,
     onSelectProvider: (String) -> Unit,
-    onSaveModel: (String) -> Unit,
-    onSaveBaseUrl: (String) -> Unit,
+    onSaveModel: (String, String) -> Unit,
+    onSaveBaseUrl: (String, String) -> Unit,
     onSetCustomFormat: (ProviderFormat) -> Unit,
     onLoadModels: () -> Unit,
 ) {
@@ -242,7 +246,7 @@ private fun SummariesSection(
         SettingField(
             label = "Base URL",
             value = provider.baseUrl,
-            resetKey = provider.id,
+            providerId = provider.id,
             onSave = onSaveBaseUrl,
             keyboardType = KeyboardType.Uri,
             error = state.urlError,
@@ -363,16 +367,23 @@ private fun ApiKeyField(
 
 /** The model field, with "Load models" and a menu of what the endpoint offers. */
 @Composable
-private fun ModelField(state: SettingsUiState, onSaveModel: (String) -> Unit, onLoadModels: () -> Unit) {
+private fun ModelField(state: SettingsUiState, onSaveModel: (String, String) -> Unit, onLoadModels: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     var menuOpen by remember { mutableStateOf(false) }
-    // A fresh list opens the menu: the owner just asked for it.
-    LaunchedEffect(state.models) { menuOpen = state.models.isNotEmpty() }
+    // A fresh list opens the menu once (the owner just asked for it); saveable, so scrolling the
+    // section back into view doesn't pop it open again.
+    var shownList by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(state.models) {
+        if (state.models.isNotEmpty() && state.models.hashCode() != shownList) {
+            shownList = state.models.hashCode()
+            menuOpen = true
+        }
+    }
     Box {
         SettingField(
             label = "Model",
             value = state.provider.model,
-            resetKey = state.provider.id,
+            providerId = state.provider.id,
             onSave = onSaveModel,
             trailing = if (state.models.isEmpty()) null else {
                 {
@@ -388,7 +399,7 @@ private fun ModelField(state: SettingsUiState, onSaveModel: (String) -> Unit, on
                     text = { Text(id, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     onClick = {
                         menuOpen = false
-                        onSaveModel(id)
+                        onSaveModel(state.provider.id, id)
                     },
                 )
             }
@@ -414,33 +425,44 @@ private fun ModelField(state: SettingsUiState, onSaveModel: (String) -> Unit, on
     }
 }
 
+/** One field's edit in progress, tied to the provider it was typed for. */
+private class FieldDraft(val providerId: String, saved: String) {
+    var text by mutableStateOf(saved)
+    var lastSaved = saved
+
+    fun saveIfChanged(onSave: (String, String) -> Unit) {
+        if (text != lastSaved) {
+            lastSaved = text
+            onSave(providerId, text)
+        }
+    }
+}
+
 /**
- * A single-line setting saved on Done or when the field loses focus. The draft resets when the
- * saved [value] or [resetKey] (the provider) changes.
+ * A single-line setting for [providerId], saved on Done, when the field loses focus, and when it
+ * leaves the screen (Back, or a provider switch) with an edit pending. The draft resets when the
+ * saved [value] or the provider changes.
  */
 @Composable
 private fun SettingField(
     label: String,
     value: String,
-    resetKey: String,
-    onSave: (String) -> Unit,
+    providerId: String,
+    onSave: (String, String) -> Unit,
     keyboardType: KeyboardType = KeyboardType.Text,
     error: String? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
-    var draft by remember(resetKey, value) { mutableStateOf(value) }
-    var lastSaved by remember(resetKey, value) { mutableStateOf(value) }
+    val draft = remember(providerId, value) { FieldDraft(providerId, value) }
+    val currentOnSave by rememberUpdatedState(onSave)
+    // The old draft is saved to its own provider, never the one switched to.
+    DisposableEffect(draft) { onDispose { draft.saveIfChanged(currentOnSave) } }
     var focused by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
-    val save = {
-        if (draft != lastSaved) {
-            lastSaved = draft
-            onSave(draft)
-        }
-    }
+    val save = { draft.saveIfChanged(onSave) }
     OutlinedTextField(
-        value = draft,
-        onValueChange = { draft = it },
+        value = draft.text,
+        onValueChange = { draft.text = it },
         label = { Text(label) },
         singleLine = true,
         isError = error != null,

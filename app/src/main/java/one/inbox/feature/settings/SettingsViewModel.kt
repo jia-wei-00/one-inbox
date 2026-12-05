@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -70,6 +71,10 @@ private data class ProviderState(val config: ProviderConfig, val models: ModelsS
 
 const val MSG_KEY_SAVED = "Key saved"
 const val MSG_KEY_SAVE_FAILED = "Couldn't save the key"
+const val MSG_KEY_INVALID = "The key has spaces or hidden characters; copy it again"
+
+/** API keys are printable ASCII; anything else (a newline, a zero-width space) can't go in a header. */
+fun isValidKey(key: String): Boolean = key.isNotEmpty() && key.all { it in '!'..'~' }
 const val URL_ERROR = "Use an https:// URL"
 const val MSG_NO_MODELS = "No models returned"
 
@@ -97,6 +102,7 @@ class SettingsViewModel @Inject constructor(
     private val pendingAutoDelete = MutableStateFlow<AutoDeleteConfirm?>(null)
     private val models = MutableStateFlow(ModelsState())
     private val urlError = MutableStateFlow<String?>(null)
+    private var modelsJob: Job? = null
 
     private val hasKey = combine(providers.activeId, keyVersion) { id, _ -> id }
         .mapLatest { id -> readKey(id) != null }
@@ -140,19 +146,25 @@ class SettingsViewModel @Inject constructor(
 
     /** Switches the provider Catch-up uses; the screen then shows that provider's own key, model and URL. */
     fun selectProvider(id: String) {
+        // A list still loading belongs to the old provider.
+        modelsJob?.cancel()
         keyMessage.value = null
         models.value = ModelsState()
         urlError.value = null
         viewModelScope.launch { providers.setActive(id) }
     }
 
-    fun saveKey(raw: String, onSaved: () -> Unit = {}) {
+    /** Saves the key for [providerId], the provider the screen showed when Save was tapped. */
+    fun saveKey(providerId: String, raw: String, onSaved: () -> Unit = {}) {
         val key = raw.trim()
         if (key.isEmpty()) return
+        if (!isValidKey(key)) {
+            keyMessage.value = MSG_KEY_INVALID
+            return
+        }
         viewModelScope.launch {
             keyMessage.value = try {
-                val id = providers.activeId.first()
-                withContext(Dispatchers.IO) { apiKeys.set(id, key) }
+                withContext(Dispatchers.IO) { apiKeys.set(providerId, key) }
                 keyVersion.value++
                 onSaved()
                 MSG_KEY_SAVED
@@ -164,11 +176,10 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun clearKey() {
+    fun clearKey(providerId: String) {
         viewModelScope.launch {
             try {
-                val id = providers.activeId.first()
-                withContext(Dispatchers.IO) { apiKeys.clear(id) }
+                withContext(Dispatchers.IO) { apiKeys.clear(providerId) }
                 keyVersion.value++
                 keyMessage.value = null
             } catch (e: CancellationException) {
@@ -180,19 +191,19 @@ class SettingsViewModel @Inject constructor(
     }
 
     /** Blank restores the preset's default model. */
-    fun saveModel(raw: String) {
-        viewModelScope.launch { providers.setModel(providers.activeId.first(), raw) }
+    fun saveModel(providerId: String, raw: String) {
+        viewModelScope.launch { providers.setModel(providerId, raw) }
     }
 
     /** Blank restores the preset's URL; anything but https is refused and not saved. */
-    fun saveBaseUrl(raw: String) {
+    fun saveBaseUrl(providerId: String, raw: String) {
         val url = raw.trim()
         if (url.isNotEmpty() && !isValidBaseUrl(url)) {
             urlError.value = URL_ERROR
             return
         }
         urlError.value = null
-        viewModelScope.launch { providers.setBaseUrl(providers.activeId.first(), url) }
+        viewModelScope.launch { providers.setBaseUrl(providerId, url) }
     }
 
     fun setCustomFormat(format: ProviderFormat) {
@@ -201,7 +212,8 @@ class SettingsViewModel @Inject constructor(
 
     /** Asks the selected endpoint for its models, with the saved key. */
     fun loadModels() {
-        viewModelScope.launch {
+        modelsJob?.cancel()
+        modelsJob = viewModelScope.launch {
             val config = providers.activeConfig.first()
             val key = readKey(config.id)
             if (key == null) {
@@ -209,7 +221,10 @@ class SettingsViewModel @Inject constructor(
                 return@launch
             }
             models.value = ModelsState(loading = true)
-            models.value = when (val result = modelLister.listModels(config, key)) {
+            val result = modelLister.listModels(config, key)
+            // Dropped if the owner switched provider meanwhile (cancellation can miss a blocking call).
+            if (providers.activeId.first() != config.id) return@launch
+            models.value = when (result) {
                 is ModelListResult.Ok ->
                     if (result.ids.isEmpty()) ModelsState(message = MSG_NO_MODELS) else ModelsState(ids = result.ids)
                 is ModelListResult.Failed -> ModelsState(message = result.message)

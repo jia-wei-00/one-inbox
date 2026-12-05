@@ -23,6 +23,8 @@ import one.inbox.data.db.MessageEntity
 import one.inbox.data.settings.ApiKeyStore
 import one.inbox.data.settings.ProviderSettings
 import one.inbox.data.settings.SettingsStore
+import one.inbox.summary.provider.isValidBaseUrl
+import kotlin.coroutines.cancellation.CancellationException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -37,6 +39,10 @@ data class StoredCatchUp(
     /** Who wrote it. Summaries saved before providers existed were all Claude's. */
     val providerName: String = "Claude",
 )
+
+const val MSG_SUMMARY_FAILED = "Summary failed"
+const val MSG_ADD_BASE_URL = "Add a base URL in Settings"
+const val MSG_ADD_MODEL = "Add a model in Settings"
 
 sealed interface CatchUpOutcome {
     data class Done(val stored: StoredCatchUp) : CatchUpOutcome
@@ -85,7 +91,14 @@ class CatchUpRepository @Inject constructor(
         if (!_running.compareAndSet(false, true)) return
         scope.launch {
             try {
-                _lastOutcome.value = run()
+                _lastOutcome.value = try {
+                    run()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Nothing unexpected may take down the app process from the application scope.
+                    CatchUpOutcome.Failed(MSG_SUMMARY_FAILED)
+                }
             } finally {
                 _running.value = false
             }
@@ -97,6 +110,8 @@ class CatchUpRepository @Inject constructor(
         val config = providers.activeConfig.first()
         val apiKey = withContext(Dispatchers.IO) { apiKeyStore.get(config.id) }
         if (apiKey.isNullOrBlank()) return CatchUpOutcome.NoApiKey
+        if (!isValidBaseUrl(config.baseUrl)) return CatchUpOutcome.Failed(MSG_ADD_BASE_URL)
+        if (config.model.isBlank()) return CatchUpOutcome.Failed(MSG_ADD_MODEL)
         val unread = inbox.unread()
         if (unread.isEmpty()) return CatchUpOutcome.NoUnread
 
