@@ -1,6 +1,6 @@
 # One Inbox
 
-A personal Android app that captures chat notifications (WhatsApp, Messenger, Instagram, Telegram, Discord, LinkedIn, X) into a local inbox, grouped by app and conversation, and summarizes unread messages with Claude. Everything stays on the device except the text sent to the Claude API when you tap Summarize. Requires Android 11 (API 30) or newer.
+A personal Android app that captures chat notifications (WhatsApp, Messenger, Instagram, Telegram, Discord, LinkedIn, X) into a local inbox, grouped by app and conversation, and summarizes unread messages with the AI provider you choose. Everything stays on the device except the text sent to that provider when you tap Summarize. Requires Android 11 (API 30) or newer.
 
 ## Build and install
 
@@ -19,7 +19,13 @@ The app opens a setup checklist. On a Xiaomi / HyperOS phone:
 3. **Autostart**: enable it for One Inbox, then tick the box.
 4. **Lock in Recents** (optional): long-press the app card in Recents and tap the lock.
 
-"Done" unlocks once notification access is granted. Add your Claude API key under Settings; you can re-run setup from there too.
+"Done" unlocks once notification access is granted. Under Settings > Summaries, pick a provider and add its API key; you can re-run setup from there too.
+
+## Summary providers
+
+Claude is the default. Presets also cover ChatGPT (OpenAI), DeepSeek, Qwen (Alibaba), Gemini, Kimi (Moonshot), Grok (xAI), Mistral and OpenRouter, and a Custom slot takes any endpoint that speaks the Anthropic or the OpenAI-compatible format. Each provider keeps its own key (encrypted with the Android Keystore), model and base URL. The model is free text; "Load models" asks the endpoint which models it offers. Base URLs must be `https://`. Qwen defaults to the international endpoint; in mainland China use `https://dashscope.aliyuncs.com/compatible-mode/v1`.
+
+The launcher icon is generated from `docs/brand/icon-source.png` by `scripts/make_icon.py` (needs Pillow).
 
 ## Test without a chat app
 
