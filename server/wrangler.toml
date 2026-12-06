@@ -18,5 +18,4 @@ MAX_TOKENS = "4000"
 [[d1_databases]]
 binding = "DB"
 database_name = "one-inbox-ai"
-# Filled in by `npx wrangler d1 create one-inbox-ai`.
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "d1bf90aa-2cd9-42be-9c7d-dc35cc60a75c"

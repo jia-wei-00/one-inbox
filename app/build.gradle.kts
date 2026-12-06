@@ -37,8 +37,10 @@ android {
         targetSdk = 36
         versionCode = secret("VERSION_CODE").toIntOrNull() ?: 1
         versionName = secret("VERSION_NAME").ifEmpty { "1.0" }
-        // The One Inbox AI server (server/), ending in /v1. Public, not a secret; empty hides the option.
-        buildConfigField("String", "ONE_INBOX_AI_URL", "\"${secret("ONE_INBOX_AI_URL")}\"")
+        // The One Inbox AI server (server/), ending in /v1. Public, not a secret; set
+        // ONE_INBOX_AI_URL to point a build at another deployment.
+        val oneInboxAiUrl = secret("ONE_INBOX_AI_URL").ifEmpty { "https://one-inbox-ai.leongjw98.workers.dev/v1" }
+        buildConfigField("String", "ONE_INBOX_AI_URL", "\"$oneInboxAiUrl\"")
     }
 
     signingConfigs {
@@ -53,11 +55,6 @@ android {
     }
 
     buildTypes {
-        debug {
-            // Debug builds and unit tests always list One Inbox AI; .invalid never resolves.
-            val url = secret("ONE_INBOX_AI_URL").ifEmpty { "https://one-inbox-ai.invalid/v1" }
-            buildConfigField("String", "ONE_INBOX_AI_URL", "\"$url\"")
-        }
         release {
             // R8: drops unused code (most of material-icons-extended, the SDK's unused API surface)
             // and unused resources. Compose also runs noticeably faster once optimized.
