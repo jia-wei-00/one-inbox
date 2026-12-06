@@ -45,9 +45,6 @@ private const val BADGE_FRACTION = 0.30f
 /** Corner radius as a share of the badge icon. */
 private const val BADGE_CORNER_FRACTION = 1f / 3f
 
-/** With a badge, the initial moves up-left by this share of the avatar, away from the badge. */
-private const val INITIAL_SHIFT_FRACTION = 0.06f
-
 /**
  * A neutral circular avatar with the title's initial. When [appIcon] is set, the source app's icon
  * sits at the bottom-right as a small rounded badge ringed in the surface color: the only color on
@@ -68,10 +65,9 @@ fun Avatar(
             Modifier.matchParentSize().clip(CircleShape).background(colors.surfaceContainerHighest),
             contentAlignment = Alignment.Center,
         ) {
-            val shift = if (appIcon != null) -(size * INITIAL_SHIFT_FRACTION) else 0.dp
+            // Centered whether or not there's a badge; a shifted initial reads as misaligned.
             Text(
                 initialsOf(title),
-                Modifier.offset(x = shift, y = shift),
                 color = colors.onSurfaceVariant,
                 fontSize = fontSize,
                 fontWeight = FontWeight.Medium,
