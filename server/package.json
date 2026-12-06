@@ -1,0 +1,19 @@
+{
+  "name": "one-inbox-ai",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0",
+    "wrangler": "^4.92.0"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

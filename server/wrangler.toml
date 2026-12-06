@@ -1,0 +1,22 @@
+name = "one-inbox-ai"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# Secrets, set with `npx wrangler secret put <NAME>` (never in this file):
+#   QWEN_API_KEY                 - Alibaba Model Studio key
+#   GOOGLE_SERVICE_ACCOUNT_JSON  - the whole JSON key file of the Play service account
+
+[vars]
+PACKAGE_NAME = "one.inbox"
+PRODUCT_ID = "one_inbox_ai"
+QWEN_BASE_URL = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
+QWEN_MODEL = "qwen3.7-flash"
+MONTHLY_LIMIT = "300"
+MAX_PROMPT_CHARS = "120000"
+MAX_TOKENS = "4000"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "one-inbox-ai"
+# Filled in by `npx wrangler d1 create one-inbox-ai`.
+database_id = "00000000-0000-0000-0000-000000000000"
