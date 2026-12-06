@@ -52,7 +52,10 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8: drops unused code (most of material-icons-extended, the SDK's unused API surface)
+            // and unused resources. Compose also runs noticeably faster once optimized.
+            isMinifyEnabled = true
+            isShrinkResources = true
             if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -116,7 +119,6 @@ dependencies {
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
-    implementation(libs.anthropic.java)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

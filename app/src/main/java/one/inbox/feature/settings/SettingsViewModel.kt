@@ -104,8 +104,9 @@ class SettingsViewModel @Inject constructor(
     private val urlError = MutableStateFlow<String?>(null)
     private var modelsJob: Job? = null
 
-    private val hasKey = combine(providers.activeId, keyVersion) { id, _ -> id }
-        .mapLatest { id -> readKey(id) != null }
+    /** Tagged with the provider it was read for, so a switch never shows the old provider's answer. */
+    private val keyState = combine(providers.activeId, keyVersion) { id, _ -> id }
+        .mapLatest { id -> id to (readKey(id) != null) }
 
     // PackageManager lookups (isLaunchable, label) stay off the main thread.
     private val apps = combine(settings.allowedPackages, settings.seenPackages) { allowed, seen ->
@@ -125,9 +126,9 @@ class SettingsViewModel @Inject constructor(
 
     private val provider = combine(providers.activeConfig, models, urlError, ::ProviderState)
 
-    val state: StateFlow<SettingsUiState> = combine(hasKey, keyMessage, apps, cleanup, provider) { key, msg, apps, c, p ->
+    val state: StateFlow<SettingsUiState> = combine(keyState, keyMessage, apps, cleanup, provider) { key, msg, apps, c, p ->
         SettingsUiState(
-            hasKey = key,
+            hasKey = key.first == p.config.id && key.second,
             keyMessage = msg,
             apps = apps,
             autoDeleteDays = c.days,
