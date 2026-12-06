@@ -15,6 +15,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import one.inbox.billing.Subscriptions
 import one.inbox.core.ChatApps
 import one.inbox.core.di.ApplicationScope
 import one.inbox.data.InboxRepository
@@ -23,6 +24,7 @@ import one.inbox.data.db.MessageEntity
 import one.inbox.data.settings.ApiKeyStore
 import one.inbox.data.settings.ProviderSettings
 import one.inbox.data.settings.SettingsStore
+import one.inbox.summary.provider.Providers
 import one.inbox.summary.provider.isValidBaseUrl
 import kotlin.coroutines.cancellation.CancellationException
 import javax.inject.Inject
@@ -48,6 +50,9 @@ sealed interface CatchUpOutcome {
     data class Done(val stored: StoredCatchUp) : CatchUpOutcome
     data object NoUnread : CatchUpOutcome
     data object NoApiKey : CatchUpOutcome
+
+    /** One Inbox AI is selected but there's no active subscription. */
+    data object NoSubscription : CatchUpOutcome
     data class Refused(val providerName: String) : CatchUpOutcome
     data class Failed(val message: String) : CatchUpOutcome
 }
@@ -58,6 +63,7 @@ class CatchUpRepository @Inject constructor(
     private val settings: SettingsStore,
     private val providers: ProviderSettings,
     private val apiKeyStore: ApiKeyStore,
+    private val subscriptions: Subscriptions,
     private val summarizer: Summarizer,
     @ApplicationScope private val scope: CoroutineScope,
 ) {
@@ -108,8 +114,13 @@ class CatchUpRepository @Inject constructor(
     /** Summarizes unread messages. Never marks anything read; failures keep the previous summary. */
     suspend fun run(): CatchUpOutcome {
         val config = providers.activeConfig.first()
-        val apiKey = withContext(Dispatchers.IO) { apiKeyStore.get(config.id) }
-        if (apiKey.isNullOrBlank()) return CatchUpOutcome.NoApiKey
+        // One Inbox AI's key is the Play purchase token, asked for each time and never stored.
+        val apiKey = if (config.id == Providers.ONE_INBOX_ID) {
+            subscriptions.activeToken() ?: return CatchUpOutcome.NoSubscription
+        } else {
+            withContext(Dispatchers.IO) { apiKeyStore.get(config.id) }?.takeIf { it.isNotBlank() }
+                ?: return CatchUpOutcome.NoApiKey
+        }
         if (!isValidBaseUrl(config.baseUrl)) return CatchUpOutcome.Failed(MSG_ADD_BASE_URL)
         if (config.model.isBlank()) return CatchUpOutcome.Failed(MSG_ADD_MODEL)
         val unread = inbox.unread()

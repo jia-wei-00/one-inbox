@@ -1,5 +1,6 @@
 package one.inbox.feature.settings
 
+import android.app.Activity
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -19,8 +20,13 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import one.inbox.BuildConfig
+import one.inbox.billing.SubscriptionPlan
+import one.inbox.billing.SubscriptionStatus
+import one.inbox.billing.Subscriptions
 import one.inbox.core.AppInfoProvider
 import one.inbox.core.ChatApps
+import one.inbox.daily.DEFAULT_DAILY_MINUTES
+import one.inbox.daily.DailyScheduler
 import one.inbox.data.InboxCleaner
 import one.inbox.data.InboxRepository
 import one.inbox.data.settings.ApiKeyStore
@@ -59,6 +65,12 @@ data class SettingsUiState(
     val modelsLoading: Boolean = false,
     val modelsMessage: String? = null,
     val urlError: String? = null,
+    val subscription: SubscriptionStatus = SubscriptionStatus.Checking,
+    /** One Inbox AI's plans, priced by Play; empty until Play answers. */
+    val plans: List<SubscriptionPlan> = emptyList(),
+    val dailyCatchUp: Boolean = false,
+    /** The daily catch-up's time, in minutes after midnight. */
+    val dailyMinutes: Int = DEFAULT_DAILY_MINUTES,
 )
 
 data class AutoDeleteConfirm(val days: Int, val chats: Int)
@@ -68,6 +80,13 @@ private data class CleanupState(val days: Int, val readChats: Int, val message: 
 private data class ModelsState(val ids: List<String> = emptyList(), val loading: Boolean = false, val message: String? = null)
 
 private data class ProviderState(val config: ProviderConfig, val models: ModelsState, val urlError: String?)
+
+private data class ExtrasState(
+    val subscription: SubscriptionStatus,
+    val plans: List<SubscriptionPlan>,
+    val daily: Boolean,
+    val dailyMinutes: Int,
+)
 
 const val MSG_KEY_SAVED = "Key saved"
 const val MSG_KEY_SAVE_FAILED = "Couldn't save the key"
@@ -94,6 +113,8 @@ class SettingsViewModel @Inject constructor(
     private val cleaner: InboxCleaner,
     private val providers: ProviderSettings,
     private val modelLister: ModelLister,
+    private val subscriptions: Subscriptions,
+    private val dailyScheduler: DailyScheduler,
 ) : ViewModel() {
     /** Bumped on every key save or clear, so [hasKey] re-reads the store. */
     private val keyVersion = MutableStateFlow(0)
@@ -126,7 +147,21 @@ class SettingsViewModel @Inject constructor(
 
     private val provider = combine(providers.activeConfig, models, urlError, ::ProviderState)
 
-    val state: StateFlow<SettingsUiState> = combine(keyState, keyMessage, apps, cleanup, provider) { key, msg, apps, c, p ->
+    private val extras = combine(
+        subscriptions.status,
+        subscriptions.plans,
+        settings.dailyCatchUp,
+        settings.dailyCatchUpMinutes,
+        ::ExtrasState,
+    )
+
+    val state: StateFlow<SettingsUiState> = combine(
+        combine(keyState, keyMessage, ::Pair),
+        apps,
+        cleanup,
+        provider,
+        extras,
+    ) { (key, msg), apps, c, p, x ->
         SettingsUiState(
             hasKey = key.first == p.config.id && key.second,
             keyMessage = msg,
@@ -140,8 +175,17 @@ class SettingsViewModel @Inject constructor(
             modelsLoading = p.models.loading,
             modelsMessage = p.models.message,
             urlError = p.urlError,
+            subscription = x.subscription,
+            plans = x.plans,
+            dailyCatchUp = x.daily,
+            dailyMinutes = x.dailyMinutes,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
+
+    init {
+        // Play's prices and the owner's subscription, for the One Inbox AI choice.
+        if (Providers.ALL.any { it.id == Providers.ONE_INBOX_ID }) viewModelScope.launch { subscriptions.refresh() }
+    }
 
     fun icon(packageName: String): ImageBitmap? = appInfo.icon(packageName)
 
@@ -230,6 +274,27 @@ class SettingsViewModel @Inject constructor(
                     if (result.ids.isEmpty()) ModelsState(message = MSG_NO_MODELS) else ModelsState(ids = result.ids)
                 is ModelListResult.Failed -> ModelsState(message = result.message)
             }
+        }
+    }
+
+    fun purchase(activity: Activity, plan: SubscriptionPlan) = subscriptions.purchase(activity, plan)
+
+    /** Asks Play again, e.g. after subscribing on another phone. */
+    fun restorePurchases() {
+        viewModelScope.launch { subscriptions.refresh() }
+    }
+
+    fun setDailyCatchUp(enabled: Boolean) {
+        viewModelScope.launch {
+            settings.setDailyCatchUp(enabled)
+            if (enabled) dailyScheduler.schedule(settings.dailyCatchUpMinutes.first()) else dailyScheduler.cancel()
+        }
+    }
+
+    fun setDailyTime(minuteOfDay: Int) {
+        viewModelScope.launch {
+            settings.setDailyCatchUpMinutes(minuteOfDay)
+            if (settings.dailyCatchUp.first()) dailyScheduler.schedule(minuteOfDay)
         }
     }
 

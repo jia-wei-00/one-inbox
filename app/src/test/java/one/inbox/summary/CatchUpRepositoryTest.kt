@@ -7,6 +7,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import one.inbox.billing.FakeSubscriptions
+import one.inbox.billing.Subscriptions
 import one.inbox.capture.CapturedMessage
 import one.inbox.data.InboxRepository
 import one.inbox.data.db.AppDatabase
@@ -14,6 +16,7 @@ import one.inbox.data.settings.ApiKeyStore
 import one.inbox.data.settings.ProviderSettings
 import one.inbox.data.settings.SettingsStore
 import one.inbox.summary.provider.ProviderConfig
+import one.inbox.summary.provider.Providers
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -76,12 +79,16 @@ class CatchUpRepositoryTest {
 
     private fun TestScope.repo(key: String?, summarizer: Summarizer) = repo(FakeKeyStore(key), summarizer)
 
-    private fun TestScope.repo(keys: FakeKeyStore, summarizer: Summarizer): CatchUpRepository {
+    private fun TestScope.repo(
+        keys: FakeKeyStore,
+        summarizer: Summarizer,
+        subscriptions: Subscriptions = FakeSubscriptions(),
+    ): CatchUpRepository {
         // One DataStore, as in the app: settings and provider settings share the "settings" file.
         val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { File(tmp.root, "t.preferences_pb") }
         settings = SettingsStore(dataStore)
         providers = ProviderSettings(dataStore)
-        return CatchUpRepository(inbox, settings, providers, keys, summarizer, backgroundScope)
+        return CatchUpRepository(inbox, settings, providers, keys, subscriptions, summarizer, backgroundScope)
     }
 
     private fun msg(dedupe: String, conv: String, pkg: String, ts: Long) =
@@ -99,6 +106,28 @@ class CatchUpRepositoryTest {
         seed()
         val s = FakeSummarizer(SummarizeResult.Json(REPLY_JSON))
         assertEquals(CatchUpOutcome.NoApiKey, repo(null, s).run())
+        assertEquals(0, s.calls)
+    }
+
+    @Test
+    fun oneInboxAiSendsThePlayPurchaseTokenAsTheKey() = runTest {
+        seed()
+        val s = FakeSummarizer(SummarizeResult.Json(REPLY_JSON))
+        val r = repo(FakeKeyStore(null), s, FakeSubscriptions(token = "play-token"))
+        providers.setActive(Providers.ONE_INBOX_ID)
+        assertTrue(r.run() is CatchUpOutcome.Done)
+        assertEquals("play-token", s.lastKey)
+        assertEquals(Providers.ONE_INBOX_ID, s.lastConfig?.id)
+    }
+
+    @Test
+    fun oneInboxAiWithoutASubscriptionAsksForOne() = runTest {
+        seed()
+        val s = FakeSummarizer(SummarizeResult.Json(REPLY_JSON))
+        // A saved key for another provider must not be sent to the One Inbox AI server.
+        val r = repo(FakeKeyStore("sk-claude"), s, FakeSubscriptions(token = null))
+        providers.setActive(Providers.ONE_INBOX_ID)
+        assertEquals(CatchUpOutcome.NoSubscription, r.run())
         assertEquals(0, s.calls)
     }
 

@@ -4,6 +4,8 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextReplacement
+import one.inbox.billing.SubscriptionPlan
+import one.inbox.billing.SubscriptionStatus
 import one.inbox.feature.settings.URL_ERROR
 import one.inbox.summary.provider.ProviderConfig
 import one.inbox.summary.provider.ProviderFormat
@@ -277,6 +279,78 @@ class SetupScreensScreenshotTest {
         compose.onNodeWithText("OpenAI-compatible").assertExists()
     }
 
+    // --- One Inbox AI and the daily catch-up ----------------------------------------------------
+
+    private val oneInboxAi = Providers.preset(Providers.ONE_INBOX_ID).toConfig()
+    private val monthly = SubscriptionPlan("m", "RM 3.90", yearly = false)
+    private val yearly = SubscriptionPlan("y", "RM 19.90", yearly = true)
+
+    @Test
+    fun settings_oneInboxAi_plans() = captureSettings(
+        "settings_oneInboxAi_plans",
+        SettingsUiState(
+            provider = oneInboxAi,
+            subscription = SubscriptionStatus.NotSubscribed,
+            plans = listOf(monthly, yearly),
+            apps = SIX_APPS,
+        ),
+    )
+
+    @Test
+    fun settings_oneInboxAi_active() = captureSettings(
+        "settings_oneInboxAi_active",
+        SettingsUiState(provider = oneInboxAi, subscription = SubscriptionStatus.Active, apps = SIX_APPS),
+    )
+
+    @Test
+    fun oneInboxAiShowsPlansInsteadOfKeyModelAndUrl() {
+        val bought = mutableListOf<SubscriptionPlan>()
+        var restores = 0
+        compose.setContent {
+            settings(
+                SettingsUiState(provider = oneInboxAi, subscription = SubscriptionStatus.NotSubscribed, plans = listOf(monthly, yearly)),
+                onPurchase = { bought += it },
+                onRestorePurchases = { restores++ },
+            )
+        }
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+        compose.onNodeWithText("RM 19.90 a year").performClick()
+        compose.onNodeWithText("Restore purchase").performClick()
+        assertEquals(listOf(yearly), bought)
+        assertEquals(1, restores)
+    }
+
+    @Test
+    fun subscribedHidesThePlans() {
+        compose.setContent {
+            settings(SettingsUiState(provider = oneInboxAi, subscription = SubscriptionStatus.Active, plans = listOf(monthly)))
+        }
+        compose.onNodeWithText("Subscribed").assertExists()
+        compose.onNodeWithText("RM 3.90 a month").assertDoesNotExist()
+    }
+
+    @Test
+    fun withoutPlayItSaysWhy() {
+        compose.setContent { settings(SettingsUiState(provider = oneInboxAi, subscription = SubscriptionStatus.Unavailable)) }
+        compose.onNodeWithText("Subscriptions need the Google Play version of One Inbox, and Google Play on this phone.")
+            .assertExists()
+    }
+
+    @Test
+    fun dailyCatchUpTogglesAndShowsItsTimeOnlyWhenOn() {
+        val state = mutableStateOf(SettingsUiState())
+        val toggles = mutableListOf<Boolean>()
+        compose.setContent { settings(state.value, onSetDailyCatchUp = { toggles += it }, notificationsBlocked = true) }
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Catch up every day"))
+        compose.onNodeWithText("Catch up every day").performClick()
+        assertEquals(listOf(true), toggles)
+        compose.onNodeWithText("Time").assertDoesNotExist()
+        state.value = SettingsUiState(dailyCatchUp = true, dailyMinutes = 8 * 60)
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Time"))
+        compose.onNodeWithText("Time").assertExists()
+        compose.onNodeWithText("Notifications are off for One Inbox, so the summary will wait in Catch-up.").assertExists()
+    }
+
     @Test
     fun noteNamesProvider() {
         compose.setContent { settings(SettingsUiState(provider = Providers.preset("deepseek").toConfig())) }
@@ -418,6 +492,10 @@ class SetupScreensScreenshotTest {
         onSaveBaseUrl: (String, String) -> Unit = { _, _ -> },
         onSetCustomFormat: (ProviderFormat) -> Unit = {},
         onLoadModels: () -> Unit = {},
+        onPurchase: (SubscriptionPlan) -> Unit = {},
+        onRestorePurchases: () -> Unit = {},
+        onSetDailyCatchUp: (Boolean) -> Unit = {},
+        notificationsBlocked: Boolean = false,
         dark: Boolean = true,
     ) = OneInboxTheme(darkTheme = dark) {
         SettingsContent(
@@ -437,6 +515,10 @@ class SetupScreensScreenshotTest {
             onSaveBaseUrl = onSaveBaseUrl,
             onSetCustomFormat = onSetCustomFormat,
             onLoadModels = onLoadModels,
+            onPurchase = onPurchase,
+            onRestorePurchases = onRestorePurchases,
+            onSetDailyCatchUp = onSetDailyCatchUp,
+            notificationsBlocked = notificationsBlocked,
         )
     }
 

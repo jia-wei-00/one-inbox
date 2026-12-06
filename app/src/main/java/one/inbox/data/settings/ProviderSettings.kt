@@ -12,6 +12,7 @@ import one.inbox.summary.provider.ProviderFormat
 import one.inbox.summary.provider.Providers
 import one.inbox.summary.provider.customDisplayName
 import one.inbox.summary.provider.normalizeBaseUrl
+import one.inbox.summary.provider.toConfig
 import javax.inject.Inject
 
 /**
@@ -64,6 +65,8 @@ class ProviderSettings @Inject constructor(private val dataStore: DataStore<Pref
 
     private fun resolve(prefs: Preferences, id: String): ProviderConfig {
         val preset = Providers.preset(id)
+        // Its server picks the model, and its URL is part of the build.
+        if (Providers.isManaged(preset.id)) return preset.toConfig()
         val format = formatOf(prefs, preset.id)
         // Normalized again on read: the custom format may have changed since the URL was saved.
         val baseUrl = normalizeBaseUrl(prefs[baseUrlKey(preset.id)] ?: preset.baseUrl, format)

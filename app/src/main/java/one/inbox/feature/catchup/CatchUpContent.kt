@@ -123,7 +123,8 @@ enum class CatchUpMessageKind { NoKey, NothingUnread, Refused, Failed }
 /** Which kind of card a [CatchUpUiState.message] gets; anything unrecognised is a failure text. */
 fun messageKind(message: String): CatchUpMessageKind = when {
     // Each of these is fixed in Settings, so they all get "Open Settings".
-    message == MSG_NO_API_KEY || message == MSG_ADD_BASE_URL || message == MSG_ADD_MODEL -> CatchUpMessageKind.NoKey
+    message == MSG_NO_API_KEY || message == MSG_NO_SUBSCRIPTION || message == MSG_ADD_BASE_URL ||
+        message == MSG_ADD_MODEL -> CatchUpMessageKind.NoKey
     message == MSG_NO_UNREAD -> CatchUpMessageKind.NothingUnread
     isRefusedMessage(message) -> CatchUpMessageKind.Refused
     else -> CatchUpMessageKind.Failed

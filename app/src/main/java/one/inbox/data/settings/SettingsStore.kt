@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import one.inbox.BuildConfig
 import one.inbox.core.ChatApps
+import one.inbox.daily.DEFAULT_DAILY_MINUTES
 import javax.inject.Inject
 
 class SettingsStore @Inject constructor(private val dataStore: DataStore<Preferences>) {
@@ -21,6 +22,8 @@ class SettingsStore @Inject constructor(private val dataStore: DataStore<Prefere
     private val sidebarKey = booleanPreferencesKey("sidebar_open")
     private val catchUpKey = stringPreferencesKey("last_catch_up_json")
     private val autoDeleteKey = intPreferencesKey("auto_delete_read_days")
+    private val dailyKey = booleanPreferencesKey("daily_catch_up")
+    private val dailyMinutesKey = intPreferencesKey("daily_catch_up_minutes")
 
     private val defaults get() = ChatApps.defaultAllowlist(BuildConfig.DEBUG)
 
@@ -54,6 +57,19 @@ class SettingsStore @Inject constructor(private val dataStore: DataStore<Prefere
 
     suspend fun setAutoDeleteDays(days: Int) {
         dataStore.edit { it[autoDeleteKey] = days }
+    }
+
+    val dailyCatchUp: Flow<Boolean> = dataStore.data.map { it[dailyKey] ?: false }
+
+    suspend fun setDailyCatchUp(enabled: Boolean) {
+        dataStore.edit { it[dailyKey] = enabled }
+    }
+
+    /** The daily catch-up's time, in minutes after midnight. */
+    val dailyCatchUpMinutes: Flow<Int> = dataStore.data.map { it[dailyMinutesKey] ?: DEFAULT_DAILY_MINUTES }
+
+    suspend fun setDailyCatchUpMinutes(minutes: Int) {
+        dataStore.edit { it[dailyMinutesKey] = minutes }
     }
 
     val lastCatchUpJson: Flow<String?> = dataStore.data.map { it[catchUpKey] }

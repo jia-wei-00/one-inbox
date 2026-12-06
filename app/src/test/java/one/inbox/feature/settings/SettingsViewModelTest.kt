@@ -1,5 +1,12 @@
 package one.inbox.feature.settings
 
+import androidx.activity.ComponentActivity
+import one.inbox.billing.FakeSubscriptions
+import one.inbox.billing.SubscriptionPlan
+import one.inbox.billing.SubscriptionStatus
+import one.inbox.daily.DEFAULT_DAILY_MINUTES
+import one.inbox.daily.DailyScheduler
+import org.robolectric.Robolectric
 import android.content.Context
 import android.content.Intent
 import androidx.room.Room
@@ -75,6 +82,16 @@ class SettingsViewModelTest {
         }
     }
     private lateinit var providers: ProviderSettings
+    private val subscriptions = FakeSubscriptions()
+
+    private class FakeScheduler : DailyScheduler {
+        val scheduled = mutableListOf<Int>()
+        var cancelled = 0
+        override fun schedule(minuteOfDay: Int) { scheduled += minuteOfDay }
+        override fun scheduleNext(minuteOfDay: Int) = error("only the worker calls this")
+        override fun cancel() { cancelled++ }
+    }
+    private val scheduler = FakeScheduler()
 
     private lateinit var db: AppDatabase
     private lateinit var repo: InboxRepository
@@ -95,7 +112,7 @@ class SettingsViewModelTest {
         val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { File(tmp.root, "t.preferences_pb") }
         val store = SettingsStore(dataStore)
         providers = ProviderSettings(dataStore)
-        return SettingsViewModel(store, keys, appInfo, repo, InboxCleaner(repo, store), providers, lister) to store
+        return SettingsViewModel(store, keys, appInfo, repo, InboxCleaner(repo, store), providers, lister, subscriptions, scheduler) to store
     }
 
     @Test
@@ -310,7 +327,7 @@ class SettingsViewModelTest {
         val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { File(tmp.root, "slow.preferences_pb") }
         val store = SettingsStore(dataStore)
         providers = ProviderSettings(dataStore)
-        val vm = SettingsViewModel(store, keys, appInfo, repo, InboxCleaner(repo, store), providers, slow)
+        val vm = SettingsViewModel(store, keys, appInfo, repo, InboxCleaner(repo, store), providers, slow, subscriptions, scheduler)
         vm.state.first { it.hasKey }
         vm.loadModels()
         vm.state.first { it.modelsLoading }
@@ -319,5 +336,49 @@ class SettingsViewModelTest {
         gate.complete(Unit)
         val s = vm.state.first { it.provider.id == "mistral" && !it.modelsLoading }
         assertTrue(s.models.isEmpty())
+    }
+
+    @Test
+    fun asksPlayAboutTheSubscriptionOnOpen() = runTest {
+        subscriptions.token = "play-token"
+        val (vm, _) = vm()
+        assertEquals(SubscriptionStatus.Active, vm.state.first { it.subscription == SubscriptionStatus.Active }.subscription)
+        assertEquals(1, subscriptions.refreshes)
+    }
+
+    @Test
+    fun plansAndPurchasesGoThroughPlay() = runTest {
+        val plan = SubscriptionPlan("offer", "RM 3.90", yearly = false)
+        subscriptions.plans.value = listOf(plan)
+        val (vm, _) = vm()
+        assertEquals(listOf(plan), vm.state.first { it.plans.isNotEmpty() }.plans)
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).get()
+        vm.purchase(activity, plan)
+        assertEquals(listOf(plan), subscriptions.purchased)
+        vm.restorePurchases()
+        assertEquals(2, subscriptions.refreshes)
+    }
+
+    @Test
+    fun dailyCatchUpIsScheduledMovedAndCancelled() = runTest {
+        val (vm, _) = vm()
+        assertFalse(vm.state.first().dailyCatchUp)
+        vm.setDailyCatchUp(true)
+        val on = vm.state.first { it.dailyCatchUp }
+        assertEquals(DEFAULT_DAILY_MINUTES, on.dailyMinutes)
+        vm.setDailyTime(21 * 60 + 30)
+        vm.state.first { it.dailyMinutes == 21 * 60 + 30 }
+        vm.setDailyCatchUp(false)
+        vm.state.first { !it.dailyCatchUp }
+        assertEquals(listOf(DEFAULT_DAILY_MINUTES, 21 * 60 + 30), scheduler.scheduled)
+        assertEquals(1, scheduler.cancelled)
+    }
+
+    @Test
+    fun changingTheTimeWhileOffSchedulesNothing() = runTest {
+        val (vm, _) = vm()
+        vm.setDailyTime(7 * 60)
+        vm.state.first { it.dailyMinutes == 7 * 60 }
+        assertEquals(emptyList<Int>(), scheduler.scheduled)
     }
 }

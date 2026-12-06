@@ -11,7 +11,7 @@ class ProvidersTest {
     @Test
     fun presetsMatchSpecTable() {
         assertEquals(
-            listOf("anthropic", "openai", "deepseek", "qwen", "gemini", "moonshot", "xai", "mistral", "openrouter", "custom"),
+            listOf("oneinbox", "anthropic", "openai", "deepseek", "qwen", "gemini", "moonshot", "xai", "mistral", "openrouter", "custom"),
             Providers.ALL.map { it.id },
         )
         val urls = Providers.ALL.associate { it.id to it.baseUrl }

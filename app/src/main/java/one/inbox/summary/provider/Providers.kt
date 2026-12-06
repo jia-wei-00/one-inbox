@@ -1,5 +1,6 @@
 package one.inbox.summary.provider
 
+import one.inbox.BuildConfig
 import java.net.URI
 
 /** The wire format an endpoint speaks. */
@@ -32,12 +33,25 @@ fun ProviderPreset.toConfig(): ProviderConfig =
  * (they go stale); the model is always editable and "Load models" asks the endpoint for its list.
  */
 object Providers {
+    /** Stays Claude even though One Inbox AI is listed first: installs with no choice saved use Claude's key. */
     const val DEFAULT_ID = "anthropic"
     const val CUSTOM_ID = "custom"
 
+    /** The owner's own paid service: no key, model or URL to set; the Play subscription is the key. */
+    const val ONE_INBOX_ID = "oneinbox"
+
     private val OPENAI = ProviderFormat.OpenAi
 
-    val ALL: List<ProviderPreset> = listOf(
+    /** Every provider, with One Inbox AI first when this build knows its server. */
+    internal fun presets(oneInboxAiUrl: String): List<ProviderPreset> =
+        if (oneInboxAiUrl.isBlank()) KEYED else {
+            listOf(ProviderPreset(ONE_INBOX_ID, "One Inbox AI", OPENAI, oneInboxAiUrl, "default")) + KEYED
+        }
+
+    /** A provider whose URL and model the owner can't change (the server picks the model). */
+    fun isManaged(id: String): Boolean = id == ONE_INBOX_ID
+
+    private val KEYED: List<ProviderPreset> = listOf(
         ProviderPreset(DEFAULT_ID, "Claude", ProviderFormat.Anthropic, "https://api.anthropic.com", "claude-opus-5-5"),
         ProviderPreset("openai", "ChatGPT (OpenAI)", OPENAI, "https://api.openai.com/v1", "gpt-6-luna"),
         ProviderPreset("deepseek", "DeepSeek", OPENAI, "https://api.deepseek.com", "deepseek-v4-flash"),
@@ -49,6 +63,9 @@ object Providers {
         ProviderPreset("openrouter", "OpenRouter", OPENAI, "https://openrouter.ai/api/v1", "openrouter/auto"),
         ProviderPreset(CUSTOM_ID, "Custom", null, "", ""),
     )
+
+    // After KEYED: object properties initialize in order.
+    val ALL: List<ProviderPreset> = presets(BuildConfig.ONE_INBOX_AI_URL)
 
     private val byId = ALL.associateBy { it.id }
 

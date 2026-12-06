@@ -84,6 +84,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import one.inbox.billing.SubscriptionPlan
 import one.inbox.data.AUTO_DELETE_CHOICES
 import one.inbox.summary.provider.ProviderFormat
 import one.inbox.summary.provider.Providers
@@ -98,8 +99,9 @@ import one.inbox.ui.theme.doneGreen
 private val Gutter = 16.dp
 
 /**
- * Settings as one grouped list: Summaries (provider, key, model, URL; the saved key is never
- * shown), the apps to capture, inbox cleanup, and re-running setup.
+ * Settings as one grouped list: Summaries (provider, then key, model and URL, the saved key never
+ * shown; or the One Inbox AI subscription), the daily catch-up, the apps to capture, inbox cleanup,
+ * and re-running setup.
  */
 @Composable
 fun SettingsContent(
@@ -119,6 +121,11 @@ fun SettingsContent(
     onSaveBaseUrl: (providerId: String, url: String) -> Unit = { _, _ -> },
     onSetCustomFormat: (ProviderFormat) -> Unit = {},
     onLoadModels: () -> Unit = {},
+    onPurchase: (SubscriptionPlan) -> Unit = {},
+    onRestorePurchases: () -> Unit = {},
+    onSetDailyCatchUp: (Boolean) -> Unit = {},
+    onSetDailyTime: (Int) -> Unit = {},
+    notificationsBlocked: Boolean = false,
 ) {
     // App icons are cached app-wide, per package and at display size, by AppInfoProvider.
     val iconOf = icon
@@ -138,8 +145,13 @@ fun SettingsContent(
                 Section("Summaries") {
                     SummariesSection(
                         state, onSaveKey, onClearKey, onSelectProvider, onSaveModel, onSaveBaseUrl,
-                        onSetCustomFormat, onLoadModels,
+                        onSetCustomFormat, onLoadModels, onPurchase, onRestorePurchases,
                     )
+                }
+            }
+            item(key = "daily") {
+                Section("Daily catch-up") {
+                    DailyCatchUpSection(state, notificationsBlocked, onSetDailyCatchUp, onSetDailyTime)
                 }
             }
             item(key = "apps") {
@@ -209,6 +221,8 @@ private fun SummariesSection(
     onSaveBaseUrl: (String, String) -> Unit,
     onSetCustomFormat: (ProviderFormat) -> Unit,
     onLoadModels: () -> Unit,
+    onPurchase: (SubscriptionPlan) -> Unit,
+    onRestorePurchases: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val provider = state.provider
@@ -234,7 +248,11 @@ private fun SummariesSection(
     }
     Hairline(Modifier.padding(start = Gutter))
 
-    Column(Modifier.padding(start = Gutter, end = Gutter, top = 12.dp)) {
+    if (provider.id == Providers.ONE_INBOX_ID) {
+        Column(Modifier.padding(start = Gutter, end = Gutter, top = 12.dp)) {
+            SubscriptionPanel(state, onPurchase, onRestorePurchases)
+        }
+    } else Column(Modifier.padding(start = Gutter, end = Gutter, top = 12.dp)) {
         if (provider.id == Providers.CUSTOM_ID) {
             FormatChoice(provider.format, onSetCustomFormat)
             Spacer(Modifier.height(12.dp))
@@ -290,7 +308,16 @@ private fun ProviderDialog(selected: String, state: SettingsUiState, onSelect: (
                     ) {
                         RadioButton(selected = preset.id == selected, onClick = null)
                         Spacer(Modifier.width(12.dp))
-                        Text(preset.name, style = MaterialTheme.typography.bodyLarge)
+                        Column {
+                            Text(preset.name, style = MaterialTheme.typography.bodyLarge)
+                            if (preset.id == Providers.ONE_INBOX_ID) {
+                                Text(
+                                    "No API key needed",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     }
                 }
             }

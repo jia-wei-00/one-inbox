@@ -23,6 +23,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import one.inbox.capture.CapturedMessage
 import one.inbox.core.AppInfoProvider
+import one.inbox.billing.FakeSubscriptions
 import one.inbox.data.InboxRepository
 import one.inbox.data.db.AppDatabase
 import one.inbox.data.settings.ApiKeyStore
@@ -109,6 +110,7 @@ class CatchUpViewModelTest {
             SettingsStore(dataStore),
             providers,
             FakeKeyStore(key),
+            FakeSubscriptions(),
             summarizer,
             backgroundScope, // stands in for the application scope: outlives the ViewModel
         )

@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.first
+import one.inbox.daily.CatchUpNotifications
 import one.inbox.data.settings.SettingsStore
 import one.inbox.navigation.OneInboxNavGraph
 import one.inbox.ui.theme.OneInboxTheme
@@ -28,10 +29,13 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        // Only on a fresh start: after a rotation the back stack already has Catch-up if it was opened.
+        val openCatchUp = savedInstanceState == null &&
+            intent.getBooleanExtra(CatchUpNotifications.EXTRA_OPEN_CATCH_UP, false)
         setContent {
             OneInboxTheme {
                 val onboardingDone by produceState<Boolean?>(null) { value = settings.onboardingDone.first() }
-                onboardingDone?.let { OneInboxNavGraph(onboardingDone = it) }
+                onboardingDone?.let { OneInboxNavGraph(onboardingDone = it, openCatchUp = openCatchUp) }
             }
         }
     }

@@ -37,6 +37,8 @@ android {
         targetSdk = 36
         versionCode = secret("VERSION_CODE").toIntOrNull() ?: 1
         versionName = secret("VERSION_NAME").ifEmpty { "1.0" }
+        // The One Inbox AI server (server/), ending in /v1. Public, not a secret; empty hides the option.
+        buildConfigField("String", "ONE_INBOX_AI_URL", "\"${secret("ONE_INBOX_AI_URL")}\"")
     }
 
     signingConfigs {
@@ -51,6 +53,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Debug builds and unit tests always list One Inbox AI; .invalid never resolves.
+            val url = secret("ONE_INBOX_AI_URL").ifEmpty { "https://one-inbox-ai.invalid/v1" }
+            buildConfigField("String", "ONE_INBOX_AI_URL", "\"$url\"")
+        }
         release {
             // R8: drops unused code (most of material-icons-extended, the SDK's unused API surface)
             // and unused resources. Compose also runs noticeably faster once optimized.
@@ -119,6 +126,8 @@ dependencies {
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.billing.ktx)
+    implementation(libs.androidx.work.runtime.ktx)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

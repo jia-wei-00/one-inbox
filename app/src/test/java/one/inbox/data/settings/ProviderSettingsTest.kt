@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.runTest
 import one.inbox.summary.provider.ProviderConfig
 import one.inbox.summary.provider.ProviderFormat
 import one.inbox.summary.provider.Providers
+import one.inbox.summary.provider.toConfig
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -44,6 +45,15 @@ class ProviderSettingsTest {
         assertEquals("DeepSeek", s.activeConfig.first().displayName)
         s.setActive("gone-provider")
         assertEquals("anthropic", s.activeId.first())
+    }
+
+    @Test
+    fun oneInboxAiIgnoresUrlAndModelEdits() = runTest {
+        val s = settings()
+        s.setActive(Providers.ONE_INBOX_ID)
+        s.setModel(Providers.ONE_INBOX_ID, "qwen-max")
+        s.setBaseUrl(Providers.ONE_INBOX_ID, "https://elsewhere.example/v1")
+        assertEquals(Providers.preset(Providers.ONE_INBOX_ID).toConfig(), s.activeConfig.first())
     }
 
     @Test

@@ -21,6 +21,7 @@ import javax.inject.Inject
 
 const val MSG_NO_UNREAD = "Nothing unread"
 const val MSG_NO_API_KEY = "Add an API key in Settings"
+const val MSG_NO_SUBSCRIPTION = "Subscribe to One Inbox AI in Settings"
 
 private const val REFUSED_SUFFIX = " declined to summarize this batch."
 
@@ -56,6 +57,7 @@ class CatchUpViewModel @Inject constructor(
             null, is CatchUpOutcome.Done -> null
             CatchUpOutcome.NoUnread -> MSG_NO_UNREAD
             CatchUpOutcome.NoApiKey -> MSG_NO_API_KEY
+            CatchUpOutcome.NoSubscription -> MSG_NO_SUBSCRIPTION
             is CatchUpOutcome.Refused -> refusedMessage(outcome.providerName)
             is CatchUpOutcome.Failed -> outcome.message
         }

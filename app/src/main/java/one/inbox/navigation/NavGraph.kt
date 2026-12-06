@@ -1,6 +1,7 @@
 package one.inbox.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -18,8 +19,10 @@ import one.inbox.feature.settings.SettingsScreen
 @Serializable object SettingsRoute
 
 @Composable
-fun OneInboxNavGraph(onboardingDone: Boolean) {
+fun OneInboxNavGraph(onboardingDone: Boolean, openCatchUp: Boolean = false) {
     val nav = rememberNavController()
+    // From the daily notification: Catch-up on top of the inbox, so Back lands there.
+    LaunchedEffect(Unit) { if (openCatchUp && onboardingDone) nav.navigate(CatchUpRoute) }
     NavHost(nav, startDestination = if (onboardingDone) InboxRoute else OnboardingRoute) {
         composable<InboxRoute> {
             InboxScreen(
