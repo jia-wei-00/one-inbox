@@ -201,7 +201,7 @@ private fun StepCard(
                     Row(
                         Modifier
                             .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(16.dp))
                             .toggleable(value = checked, role = Role.Checkbox, onValueChange = onChecked)
                             .semantics { contentDescription = "$title done" }
                             .padding(start = 12.dp, end = 12.dp),

@@ -75,8 +75,8 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-private val BubbleCorner = 12.dp
-private val TailCorner = 4.dp
+private val BubbleCorner = 18.dp
+private val TailCorner = 6.dp
 private val IncomingShape = RoundedCornerShape(BubbleCorner, BubbleCorner, BubbleCorner, TailCorner)
 private val OwnShape = RoundedCornerShape(BubbleCorner, BubbleCorner, TailCorner, BubbleCorner)
 private const val BUBBLE_MAX_WIDTH = 0.76f

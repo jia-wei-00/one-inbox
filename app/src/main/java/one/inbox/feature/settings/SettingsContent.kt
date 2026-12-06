@@ -92,6 +92,7 @@ import one.inbox.ui.components.OneInboxButton
 import one.inbox.ui.components.OneInboxOutlinedButton
 import one.inbox.ui.components.SectionLabel
 import one.inbox.ui.theme.OneInboxTheme
+import one.inbox.ui.theme.PillShape
 import one.inbox.ui.theme.doneGreen
 
 private val Gutter = 16.dp
@@ -306,7 +307,7 @@ private fun FormatChoice(format: ProviderFormat, onSetCustomFormat: (ProviderFor
             SegmentedButton(
                 selected = format == value,
                 onClick = { onSetCustomFormat(value) },
-                shape = SegmentedButtonDefaults.itemShape(i, options.size, MaterialTheme.shapes.medium),
+                shape = SegmentedButtonDefaults.itemShape(i, options.size, PillShape),
             ) { Text(label, maxLines = 1) }
         }
     }

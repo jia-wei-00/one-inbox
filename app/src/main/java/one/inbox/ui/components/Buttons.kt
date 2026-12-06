@@ -10,9 +10,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import one.inbox.ui.theme.PillShape
 
 /**
- * The app's secondary button: 8dp corners, a hairline border, ink text ("Mark all read", "Open",
+ * The app's secondary button: a pill with a hairline border, ink text ("Mark all read", "Open",
  * "Open WhatsApp").
  */
 @Composable
@@ -28,7 +29,7 @@ fun OneInboxOutlinedButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        shape = MaterialTheme.shapes.medium,
+        shape = PillShape,
         border = BorderStroke(1.dp, if (enabled) colors.outline else colors.outlineVariant),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onSurface),
         contentPadding = contentPadding,
@@ -36,7 +37,7 @@ fun OneInboxOutlinedButton(
     )
 }
 
-/** The app's primary button: 8dp corners in ink (`primary`), i.e. inverse colors. */
+/** The app's primary button: a pill in ink (`primary`), i.e. inverse colors. */
 @Composable
 fun OneInboxButton(
     onClick: () -> Unit,
@@ -50,7 +51,7 @@ fun OneInboxButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        shape = MaterialTheme.shapes.medium,
+        shape = PillShape,
         colors = colors,
         contentPadding = contentPadding,
         content = content,

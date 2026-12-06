@@ -155,8 +155,9 @@ which were all Claude's, decode with the right name.
 - Avatars are neutral: containerHighest fill, onSurfaceVariant initial. The app badge supplies the
   color. Group sender names keep 6 distinguishable but muted hues, still ≥4.5:1 on incoming
   bubbles.
-- Shapes: small 4dp, medium 8dp, large 12dp. Buttons and chips 8dp. No pills except the count
-  badge.
+- Shapes (revised 2026-12-06, the owner asked for softer): fields, menus and chips 16dp, sheets
+  24dp, dialogs 28dp, bubbles 18dp, app tiles 14dp. Buttons, the segmented choice and Catch up
+  are pills.
 - Type: default Roboto. Screen titles `titleLarge` (22sp), medium weight. No 32sp hero.
 
 ### Screens

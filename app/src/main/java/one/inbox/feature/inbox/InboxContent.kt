@@ -98,6 +98,7 @@ import one.inbox.ui.components.Avatar
 import one.inbox.ui.components.CountPill
 import one.inbox.ui.theme.ExpressiveMotion
 import one.inbox.ui.theme.OneInboxTheme
+import one.inbox.ui.theme.PillShape
 import one.inbox.ui.theme.accent
 
 /** The unread total beside the title ("7 unread"), or nothing when everything is read. */
@@ -325,7 +326,7 @@ private fun FilterChip(text: String, appIcon: ImageBitmap?, onClick: () -> Unit,
                     appIcon,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(18.dp).clip(RoundedCornerShape(4.dp)),
+                    modifier = Modifier.size(18.dp).clip(RoundedCornerShape(6.dp)),
                 )
             } else {
                 Icon(Icons.Rounded.FilterList, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -353,7 +354,7 @@ private fun CatchUpFab(totalUnread: Int, expanded: Boolean, onClick: () -> Unit,
         expanded = expanded,
         onClick = onClick,
         modifier = modifier.semantics { contentDescription = description },
-        shape = MaterialTheme.shapes.medium,
+        shape = PillShape,
         containerColor = MaterialTheme.colorScheme.primary,
         contentColor = MaterialTheme.colorScheme.onPrimary,
         elevation = FloatingActionButtonDefaults.elevation(2.dp, 2.dp, 2.dp, 2.dp),

@@ -34,7 +34,7 @@ import one.inbox.ui.theme.accent
 
 // Proportions at the 48dp reference size.
 private val ReferenceSize = 48.dp
-private val TileCorner = 8.dp
+private val TileCorner = 14.dp
 private val BackdropOutset = 4.dp
 private val BarWidth = 3.dp
 private val BarHeight = 26.dp
